@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Ability;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -26,6 +27,7 @@ final class UserResource extends JsonResource
             'email' => $user->email,
             'role' => $user->role->value,
             'roleLabel' => $user->role->label(),
+            'abilities' => array_map(fn (Ability $ability) => $ability->value, $user->role->abilities()),
         ];
     }
 }

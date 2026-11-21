@@ -1,0 +1,13 @@
+<?php
+
+namespace App\Enums;
+
+enum Ability : string
+{
+    case RegisterPatient = 'register-patient';
+    case PerformTriage = 'perform-triage';
+    case TakeChargeOfPatient = 'take-charge-of-patient';
+    case ViewLabResults = 'view-lab-results';
+    case ManageAccounts = 'manage-accounts';
+    case ViewAuditLog = 'view-audit-log';
+}

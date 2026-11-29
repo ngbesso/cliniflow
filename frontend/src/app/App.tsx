@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from '../features/auth/components/RequireAuth'
 import { LoginPage } from '../features/auth/pages/LoginPage'
 import { HomePage } from '../features/home/pages/HomePage'
+import { RegisterPatientPage } from '../features/patients/pages/RegisterPatientPage'
 
 export function App() {
   return (
@@ -12,6 +13,14 @@ export function App() {
         element={
           <RequireAuth>
             <HomePage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/patients/nouveau"
+        element={
+          <RequireAuth>
+            <RegisterPatientPage />
           </RequireAuth>
         }
       />

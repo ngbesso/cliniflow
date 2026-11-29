@@ -6,12 +6,24 @@ import {
   request,
 } from '../../../shared/api/httpClient'
 
+export const abilitySchema = z.enum([
+  'register-patient',
+  'perform-triage',
+  'take-charge-of-patient',
+  'view-lab-results',
+  'manage-accounts',
+  'view-audit-log',
+])
+
+export type Ability = z.infer<typeof abilitySchema>
+
 export const userSchema = z.object({
   id: z.number(),
   name: z.string(),
   email: z.string(),
   role: z.enum(['nurse', 'doctor', 'admin']),
   roleLabel: z.string(),
+  abilities: z.array(abilitySchema),
 })
 
 export type User = z.infer<typeof userSchema>

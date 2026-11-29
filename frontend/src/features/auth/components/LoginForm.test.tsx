@@ -13,6 +13,7 @@ const julie = {
   email: 'infirmiere@cliniflow.test',
   role: 'nurse',
   roleLabel: 'Infirmière',
+  abilities: ['register-patient', 'perform-triage'],
 }
 
 function mockCsrfCookie() {

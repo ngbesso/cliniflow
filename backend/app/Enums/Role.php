@@ -16,4 +16,21 @@ enum Role: string
             self::Admin => 'Administrateur',
         };
     }
+
+    /**
+     * @return list<Ability>
+     */
+    public function abilities(): array
+    {
+        return match ($this) {
+            self::Nurse => [Ability::RegisterPatient, Ability::PerformTriage],
+            self::Doctor => [Ability::RegisterPatient, Ability::TakeChargeOfPatient, Ability::ViewLabResults],
+            self::Admin => [Ability::ManageAccounts, Ability::ViewAuditLog],
+        };
+    }
+
+    public function can(Ability $ability): bool
+    {
+        return in_array($ability, $this->abilities(), true);
+    }
 }

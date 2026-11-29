@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-enum Ability : string
+enum Ability: string
 {
     case RegisterPatient = 'register-patient';
     case PerformTriage = 'perform-triage';

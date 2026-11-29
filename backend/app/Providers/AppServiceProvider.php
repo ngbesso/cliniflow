@@ -22,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Un compte désactivé ne peut plus rien faire, même avec une
+        // session encore ouverte.
+        Gate::before(fn (User $user): ?bool => $user->is_active ? null : false);
+
         foreach (Ability::cases() as $ability) {
             Gate::define($ability->value, fn (User $user): bool => $user->role->can($ability));
         }

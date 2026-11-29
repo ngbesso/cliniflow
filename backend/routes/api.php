@@ -2,7 +2,9 @@
 
 use App\Enums\Ability;
 use App\Features\Patient\Infrastructure\Http\RegisterPatientController;
+use App\Http\Controllers\Accounts\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\SetPasswordController;
 use App\Http\Controllers\HealthController;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
@@ -13,6 +15,8 @@ Route::get('/health', HealthController::class)->withoutMiddleware(EnsureFrontend
 
 Route::post('/login', [AuthenticatedSessionController::class, 'store']);
 
+Route::post('/password/set', SetPasswordController::class)->middleware('throttle:10,1');
+
 Route::get('/user', fn (Request $request) => new UserResource($request->user()))
     ->middleware('auth:sanctum');
 
@@ -22,3 +26,9 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
 Route::post('/patients', RegisterPatientController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::RegisterPatient);
+
+Route::middleware('auth:sanctum')->prefix('accounts')->group(function () {
+    Route::get('/', [AccountController::class, 'index'])->can(Ability::ManageAccounts);
+    Route::post('/', [AccountController::class, 'store'])->can(Ability::ManageAccounts);
+    Route::patch('/{user}/deactivate', [AccountController::class, 'deactivate'])->can(Ability::ManageAccounts);
+});

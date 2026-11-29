@@ -2,7 +2,7 @@ import { LoaderCircle } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from './cn'
 
-type Variant = 'primary' | 'secondary' | 'ghost'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerGhost'
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant
@@ -17,6 +17,8 @@ const variants: Record<Variant, string> = {
   secondary:
     'bg-white text-slate-700 shadow-soft ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900',
   ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+  danger: 'bg-red-600 text-white shadow-soft hover:bg-red-700 active:bg-red-800',
+  dangerGhost: 'text-red-700 hover:bg-red-50 hover:text-red-800',
 }
 
 export function Button({

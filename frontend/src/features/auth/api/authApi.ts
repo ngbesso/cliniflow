@@ -85,3 +85,46 @@ export async function logout(): Promise<void> {
     throw new HttpError(status, body)
   }
 }
+
+export type SetPasswordValues = {
+  token: string
+  email: string
+  password: string
+  password_confirmation: string
+}
+
+export class SetPasswordError extends Error {
+  readonly field: 'password' | 'link'
+
+  constructor(message: string, field: 'password' | 'link') {
+    super(message)
+    this.name = 'SetPasswordError'
+    this.field = field
+  }
+}
+
+export async function setPassword(values: SetPasswordValues): Promise<void> {
+  await ensureCsrfCookie()
+
+  const { status, body } = await request('POST', '/api/password/set', values)
+
+  if (status === 204) {
+    return
+  }
+
+  const error = errorResponseSchema.safeParse(body)
+  if (status === 422 && error.success) {
+    const passwordError = error.data.errors?.password?.[0]
+    if (passwordError) {
+      throw new SetPasswordError(passwordError, 'password')
+    }
+
+    throw new SetPasswordError('Ce lien est invalide ou a expiré.', 'link')
+  }
+
+  if (status === 429) {
+    throw new SetPasswordError('Trop de tentatives. Réessayez dans une minute.', 'link')
+  }
+
+  throw new HttpError(status, body)
+}

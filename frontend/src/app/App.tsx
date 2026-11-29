@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from '../features/auth/components/RequireAuth'
+import { AccountsPage } from '../features/accounts/pages/AccountsPage'
 import { LoginPage } from '../features/auth/pages/LoginPage'
+import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage'
 import { HomePage } from '../features/home/pages/HomePage'
 import { RegisterPatientPage } from '../features/patients/pages/RegisterPatientPage'
 import { AppShell } from './AppShell'
@@ -9,6 +11,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/definir-mot-de-passe" element={<SetPasswordPage />} />
       <Route
         element={
           <RequireAuth>
@@ -18,6 +21,7 @@ export function App() {
       >
         <Route path="/" element={<HomePage />} />
         <Route path="/patients/nouveau" element={<RegisterPatientPage />} />
+        <Route path="/comptes" element={<AccountsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

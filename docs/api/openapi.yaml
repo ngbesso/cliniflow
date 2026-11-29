@@ -1,0 +1,545 @@
+openapi: 3.1.0
+info:
+  title: API CliniFlow
+  version: 0.1.0
+  summary: Triage et suivi des patients à l'urgence.
+  description: |
+    API REST consommée par l'application React de CliniFlow.
+
+    > Projet d'apprentissage : toutes les données sont fictives.
+
+    ## Authentification
+
+    L'API utilise l'authentification **SPA de Laravel Sanctum**, par cookie de session,
+    et non des jetons d'accès :
+
+    1. `GET /sanctum/csrf-cookie` dépose le cookie `XSRF-TOKEN`.
+    2. Chaque requête qui modifie des données (`POST`, `PATCH`…) renvoie sa valeur dans
+       l'en-tête `X-XSRF-TOKEN`.
+    3. `POST /api/login` ouvre la session : le cookie de session accompagne ensuite chaque
+       requête.
+
+    Les requêtes doivent porter un en-tête `Origin` ou `Referer` qui fait partie des
+    domaines déclarés dans `SANCTUM_STATEFUL_DOMAINS` (par défaut `localhost:5173`).
+
+    Une session expire après **15 minutes** d'inactivité.
+
+    ## Erreurs
+
+    Les erreurs ont toutes la forme `{ "message": "…" }`. Les erreurs de validation (422)
+    ajoutent `errors`, qui associe chaque champ à ses messages.
+
+    | Code | Signification |
+    |---|---|
+    | 401 | Pas de session, ou session expirée |
+    | 403 | Le rôle de l'utilisateur ne donne pas accès à cette fonction |
+    | 404 | Ressource introuvable |
+    | 409 | Conflit avec une donnée existante |
+    | 419 | Jeton CSRF absent ou invalide |
+    | 422 | Données invalides ou règle métier non respectée |
+    | 429 | Trop de requêtes |
+
+    ## Droits par rôle
+
+    | Fonction | Infirmière | Médecin | Administrateur |
+    |---|:-:|:-:|:-:|
+    | Enregistrer un patient | ✓ | ✓ | |
+    | Gérer les comptes | | | ✓ |
+servers:
+  - url: http://localhost:8080
+    description: Environnement Docker Compose local (Nginx)
+tags:
+  - name: Système
+    description: État de l'application.
+  - name: Authentification
+    description: Session, utilisateur courant et mot de passe.
+  - name: Patients
+    description: Dossiers des patients.
+  - name: Comptes
+    description: Comptes du personnel (administrateur seulement).
+
+paths:
+  /api/health:
+    get:
+      tags: [Système]
+      operationId: getHealth
+      summary: Vérifier l'état de l'application
+      description: Teste la base de données et Redis. Ne nécessite pas de session.
+      security: []
+      responses:
+        '200':
+          description: Tous les services répondent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: ok
+                checks: { database: ok, redis: ok }
+        '503':
+          description: Au moins un service est en panne.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: degraded
+                checks: { database: ok, redis: down }
+
+  /sanctum/csrf-cookie:
+    get:
+      tags: [Authentification]
+      operationId: getCsrfCookie
+      summary: Obtenir le cookie CSRF
+      description: |
+        Dépose le cookie `XSRF-TOKEN`. Sa valeur doit être renvoyée dans l'en-tête
+        `X-XSRF-TOKEN` de chaque requête qui modifie des données.
+      security: []
+      responses:
+        '204':
+          description: Cookie déposé.
+          headers:
+            Set-Cookie:
+              description: Cookie `XSRF-TOKEN` et cookie de session.
+              schema: { type: string }
+
+  /api/login:
+    post:
+      tags: [Authentification]
+      operationId: login
+      summary: Se connecter
+      description: |
+        Ouvre une session pour un compte actif. Après 5 échecs pour un même courriel et une
+        même adresse IP, les tentatives sont bloquées pendant une minute.
+      security:
+        - xsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example:
+              email: infirmiere@cliniflow.test
+              password: password
+      responses:
+        '200':
+          description: Session ouverte.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CurrentUser' }
+        '422':
+          description: |
+            Identifiants invalides, ou compte désactivé. Le message est volontairement le
+            même dans tous les cas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              example:
+                message: Identifiants invalides.
+                errors: { email: [Identifiants invalides.] }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '429':
+          description: Trop de tentatives.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Trop de tentatives. Réessayez dans 60 secondes. }
+
+  /api/logout:
+    post:
+      tags: [Authentification]
+      operationId: logout
+      summary: Se déconnecter
+      description: Ferme la session et régénère le jeton CSRF.
+      responses:
+        '204': { description: Session fermée. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+
+  /api/user:
+    get:
+      tags: [Authentification]
+      operationId: getCurrentUser
+      summary: Obtenir l'utilisateur connecté
+      description: Renvoie l'utilisateur de la session, avec son rôle et ses droits.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Utilisateur connecté.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CurrentUser' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/password/set:
+    post:
+      tags: [Authentification]
+      operationId: setPassword
+      summary: Définir son mot de passe
+      description: |
+        Utilise le lien reçu par courriel à la création du compte. Le lien est valable
+        24 heures et ne sert qu'une fois. Limité à 10 requêtes par minute.
+      security:
+        - xsrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetPasswordRequest' }
+      responses:
+        '204': { description: Mot de passe enregistré. }
+        '422':
+          description: Lien invalide ou expiré (`token`), ou mot de passe refusé (`password`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              examples:
+                lienExpire:
+                  summary: Lien invalide ou expiré
+                  value:
+                    message: Ce lien est invalide ou a expiré.
+                    errors: { token: [Ce lien est invalide ou a expiré.] }
+                motDePasseTropCourt:
+                  summary: Mot de passe trop court
+                  value:
+                    message: Le mot de passe doit contenir au moins 12 caractères.
+                    errors: { password: [Le mot de passe doit contenir au moins 12 caractères.] }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/patients:
+    post:
+      tags: [Patients]
+      operationId: registerPatient
+      summary: Enregistrer un patient
+      description: |
+        Ouvre le dossier d'un patient. Réservé aux infirmières et aux médecins.
+
+        Le NAM est normalisé (espaces retirés, majuscules), puis chiffré en base. Il n'est
+        jamais renvoyé par l'API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterPatientRequest' }
+            example:
+              lastName: Tremblay
+              firstName: Julie
+              birthDate: '1985-12-01'
+              nam: TREJ 8512 0112
+      responses:
+        '201':
+          description: Dossier créé.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Patient' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Un dossier existe déjà pour ce NAM. La réponse le propose.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientConflict' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: Champ manquant, NAM mal formé, date de naissance invalide ou future.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              examples:
+                namInvalide:
+                  summary: NAM mal formé
+                  value:
+                    message: Le NAM doit contenir 4 lettres suivies de 8 chiffres.
+                    errors: { nam: [Le NAM doit contenir 4 lettres suivies de 8 chiffres.] }
+                dateFuture:
+                  summary: Date de naissance future
+                  value:
+                    message: La date de naissance ne peut pas être dans le futur.
+                    errors: { birthDate: [La date de naissance ne peut pas être dans le futur.] }
+
+  /api/accounts:
+    get:
+      tags: [Comptes]
+      operationId: listAccounts
+      summary: Lister les comptes
+      description: Tous les comptes, triés par nom. Réservé aux administrateurs.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Liste des comptes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Comptes]
+      operationId: createAccount
+      summary: Créer un compte
+      description: |
+        Crée un compte actif et envoie à la personne un courriel avec un lien pour définir
+        son mot de passe (valable 24 heures). Le courriel est mis en minuscules.
+        Réservé aux administrateurs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAccountRequest' }
+            example:
+              name: Sophie Gagnon
+              email: sophie@cliniflow.test
+              role: doctor
+      responses:
+        '201':
+          description: Compte créé, courriel envoyé.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: Champ manquant ou invalide, ou courriel déjà utilisé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              example:
+                message: Ce courriel est déjà utilisé.
+                errors: { email: [Ce courriel est déjà utilisé.] }
+
+  /api/accounts/{id}/deactivate:
+    patch:
+      tags: [Comptes]
+      operationId: deactivateAccount
+      summary: Désactiver un compte
+      description: |
+        Désactive le compte et ferme immédiatement toutes ses sessions. Un compte désactivé
+        ne peut plus se connecter et perd tous ses droits. Le dernier administrateur actif
+        ne peut pas être désactivé. Réservé aux administrateurs.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identifiant du compte.
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '204': { description: Compte désactivé. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: C'est le dernier administrateur actif.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Impossible de désactiver le dernier administrateur actif. }
+
+security:
+  - sessionCookie: []
+    xsrfToken: []
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: laravel-session
+      description: |
+        Cookie de session déposé par `POST /api/login`. Son nom vient de `APP_NAME`
+        (`laravel-session` avec la configuration par défaut).
+    xsrfToken:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: Valeur du cookie `XSRF-TOKEN` déposé par `GET /sanctum/csrf-cookie`.
+
+  responses:
+    Unauthenticated:
+      description: Pas de session, ou session expirée.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Unauthenticated. }
+    Forbidden:
+      description: Le rôle de l'utilisateur ne donne pas accès à cette fonction.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: This action is unauthorized. }
+    NotFound:
+      description: Ressource introuvable.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CsrfMismatch:
+      description: Jeton CSRF absent ou invalide.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: CSRF token mismatch. }
+    TooManyRequests:
+      description: Trop de requêtes.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: Too Many Attempts. }
+
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+          description: Premier message d'erreur.
+        errors:
+          type: object
+          description: Messages d'erreur par champ.
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    Health:
+      type: object
+      required: [status, checks]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        checks:
+          type: object
+          required: [database, redis]
+          properties:
+            database: { type: string, enum: [ok, down] }
+            redis: { type: string, enum: [ok, down] }
+
+    Role:
+      type: string
+      enum: [nurse, doctor, admin]
+      description: '`nurse` (infirmière), `doctor` (médecin), `admin` (administrateur).'
+
+    Ability:
+      type: string
+      enum:
+        - register-patient
+        - perform-triage
+        - take-charge-of-patient
+        - view-lab-results
+        - manage-accounts
+        - view-audit-log
+
+    CurrentUser:
+      type: object
+      required: [id, name, email, role, roleLabel, abilities]
+      properties:
+        id: { type: integer, examples: [1] }
+        name: { type: string, examples: [Julie Infirmière] }
+        email: { type: string, format: email, examples: [infirmiere@cliniflow.test] }
+        role: { $ref: '#/components/schemas/Role' }
+        roleLabel: { type: string, examples: [Infirmière] }
+        abilities:
+          type: array
+          description: Fonctions accessibles au rôle, pour adapter l'interface.
+          items: { $ref: '#/components/schemas/Ability' }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+
+    SetPasswordRequest:
+      type: object
+      required: [token, email, password, password_confirmation]
+      properties:
+        token:
+          type: string
+          description: Jeton présent dans le lien reçu par courriel.
+        email: { type: string, format: email }
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 255
+          description: Au moins 12 caractères, dont une lettre et un chiffre.
+        password_confirmation: { type: string, format: password }
+
+    RegisterPatientRequest:
+      type: object
+      required: [lastName, firstName, birthDate, nam]
+      properties:
+        lastName: { type: string, maxLength: 100 }
+        firstName: { type: string, maxLength: 100 }
+        birthDate:
+          type: string
+          format: date
+          description: Au format AAAA-MM-JJ, pas dans le futur.
+        nam:
+          type: string
+          maxLength: 20
+          description: 4 lettres suivies de 8 chiffres. Les espaces et la casse sont ignorés.
+          examples: [TREJ 8512 0112]
+
+    Patient:
+      type: object
+      required: [id, lastName, firstName, birthDate]
+      properties:
+        id: { type: string, format: uuid }
+        lastName: { type: string, examples: [Tremblay] }
+        firstName: { type: string, examples: [Julie] }
+        birthDate: { type: string, format: date, examples: ['1985-12-01'] }
+
+    PatientConflict:
+      type: object
+      required: [message, existingPatient]
+      properties:
+        message: { type: string, examples: [Un dossier existe déjà pour ce NAM.] }
+        existingPatient: { $ref: '#/components/schemas/Patient' }
+
+    CreateAccountRequest:
+      type: object
+      required: [name, email, role]
+      properties:
+        name: { type: string, maxLength: 255 }
+        email: { type: string, format: email, maxLength: 255 }
+        role: { $ref: '#/components/schemas/Role' }
+
+    Account:
+      type: object
+      required: [id, name, email, role, roleLabel, isActive]
+      properties:
+        id: { type: integer }
+        name: { type: string, examples: [Sophie Gagnon] }
+        email: { type: string, format: email, examples: [sophie@cliniflow.test] }
+        role: { $ref: '#/components/schemas/Role' }
+        roleLabel: { type: string, examples: [Médecin] }
+        isActive: { type: boolean }

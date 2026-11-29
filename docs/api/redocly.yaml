@@ -1,0 +1,12 @@
+# Règles du linter OpenAPI (Redocly). Lancer :
+#   npx @redocly/cli lint docs/api/openapi.yaml --config docs/api/redocly.yaml
+extends:
+  - recommended
+
+rules:
+  # Projet d'apprentissage, sans licence publiée.
+  info-license: off
+  # L'API ne tourne qu'en local pour l'instant (Docker Compose).
+  no-server-example.com: off
+  # /api/health et /sanctum/csrf-cookie sont publics et ne renvoient pas d'erreur 4xx.
+  operation-4xx-response: off

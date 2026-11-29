@@ -1,3 +1,6 @@
+import { LoaderCircle } from 'lucide-react'
+import { Alert } from '../../../shared/ui/Alert'
+import { Card } from '../../../shared/ui/Card'
 import { useHealth } from '../hooks/useHealth'
 import { HealthStatus } from './HealthStatus'
 
@@ -5,17 +8,19 @@ export function HealthPanel() {
   const { data, isPending, isError } = useHealth()
 
   if (isPending) {
-    return <p className="text-sm text-slate-600">Vérification en cours…</p>
+    return (
+      <Card className="flex items-center gap-2 p-5 text-sm text-slate-500">
+        <LoaderCircle aria-hidden="true" className="size-4 animate-spin text-brand-600" />
+        Vérification en cours…
+      </Card>
+    )
   }
 
   if (isError) {
     return (
-      <p
-        role="alert"
-        className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200"
-      >
+      <Alert tone="danger" role="alert">
         Impossible de joindre l'API.
-      </p>
+      </Alert>
     )
   }
 

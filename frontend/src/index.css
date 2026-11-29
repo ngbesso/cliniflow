@@ -1,1 +1,56 @@
+@import '@fontsource-variable/inter';
 @import 'tailwindcss';
+
+/* Thème CliniFlow : une seule source pour les couleurs, la police et les ombres. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Couleur de marque : un bleu-vert « soin », entre le teal et le cyan. */
+  --color-brand-50: oklch(0.984 0.014 190);
+  --color-brand-100: oklch(0.953 0.04 190);
+  --color-brand-200: oklch(0.905 0.075 190);
+  --color-brand-300: oklch(0.835 0.11 191);
+  --color-brand-400: oklch(0.745 0.13 192);
+  --color-brand-500: oklch(0.655 0.13 194);
+  --color-brand-600: oklch(0.56 0.115 196);
+  --color-brand-700: oklch(0.48 0.095 198);
+  --color-brand-800: oklch(0.405 0.078 200);
+  --color-brand-900: oklch(0.345 0.062 202);
+  --color-brand-950: oklch(0.245 0.045 205);
+
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.04), 0 16px 32px -12px rgb(15 23 42 / 0.18);
+  --shadow-glow: 0 10px 30px -10px oklch(0.56 0.115 196 / 0.55);
+
+  --animate-fade-in: fade-in 0.35s ease-out both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-brand-950;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

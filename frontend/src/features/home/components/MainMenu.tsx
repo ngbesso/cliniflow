@@ -1,33 +1,15 @@
-import { Link } from 'react-router'
-import type { Ability, User } from '../../auth/api/authApi'
-
-type MenuItem = {
-  label: string
-  to: string
-  ability: Ability
-}
-
-// Simple confort d'affichage : le serveur refuse de toute façon (403)
-// ce que le rôle n'a pas le droit de faire.
-const menuItems: MenuItem[] = [
-  {
-    label: 'Enregistrer un patient',
-    to: '/patients/nouveau',
-    ability: 'register-patient',
-  },
-  { label: 'Triage', to: '/triage', ability: 'perform-triage' },
-  { label: "File d'attente", to: '/file-attente', ability: 'take-charge-of-patient' },
-  { label: 'Résultats de laboratoire', to: '/resultats', ability: 'view-lab-results' },
-  { label: 'Comptes', to: '/comptes', ability: 'manage-accounts' },
-  { label: "Journal d'audit", to: '/audit', ability: 'view-audit-log' },
-]
+import { NavLink } from 'react-router'
+import type { User } from '../../auth/api/authApi'
+import { cn } from '../../../shared/ui/cn'
+import { navigationItemsFor } from '../navigation'
 
 type Props = {
   user: Pick<User, 'abilities'>
+  onNavigate?: () => void
 }
 
-export function MainMenu({ user }: Props) {
-  const items = menuItems.filter((item) => user.abilities.includes(item.ability))
+export function MainMenu({ user, onNavigate }: Props) {
+  const items = navigationItemsFor(user.abilities)
 
   if (items.length === 0) {
     return null
@@ -35,15 +17,31 @@ export function MainMenu({ user }: Props) {
 
   return (
     <nav aria-label="Menu principal">
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
-          <li key={item.to}>
-            <Link
-              to={item.to}
-              className="block rounded-xl bg-white p-4 font-medium text-slate-800 shadow-sm ring-1 ring-slate-200 hover:ring-teal-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+      <p className="px-3 pb-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+        Fonctions
+      </p>
+      <ul className="space-y-1">
+        {items.map(({ to, label, icon: Icon }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-150',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600',
+                  isActive
+                    ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                )
+              }
             >
-              {item.label}
-            </Link>
+              <Icon
+                aria-hidden="true"
+                className="size-4.5 shrink-0 text-slate-400 transition group-hover:text-brand-600 group-aria-[current=page]:text-brand-600"
+              />
+              {label}
+            </NavLink>
           </li>
         ))}
       </ul>

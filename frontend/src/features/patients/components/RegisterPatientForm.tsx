@@ -1,7 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
+import { ArrowRight, IdCard, Save, User } from 'lucide-react'
+import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
+import { Alert } from '../../../shared/ui/Alert'
+import { Button } from '../../../shared/ui/Button'
+import { TextField } from '../../../shared/ui/TextField'
 import {
   PatientValidationError,
   type Patient,
@@ -46,57 +50,6 @@ type Props = {
   onRegistered: (patient: Patient) => void
 }
 
-function inputClassName(hasError: boolean): string {
-  const base =
-    'mt-1 block w-full rounded-md border bg-white px-3 py-2 text-slate-900 shadow-xs focus:ring-2 focus:outline-none'
-
-  return hasError
-    ? `${base} border-red-600 focus:ring-red-600`
-    : `${base} border-slate-300 focus:border-teal-600 focus:ring-teal-600`
-}
-
-type FieldProps = {
-  name: RegisterPatientField
-  label: string
-  type?: string
-  hint?: string
-  error?: string
-  inputProps: UseFormRegisterReturn
-}
-
-function Field({ name, label, type = 'text', hint, error, inputProps }: FieldProps) {
-  const describedBy = [hint && `${name}-hint`, error && `${name}-error`]
-    .filter(Boolean)
-    .join(' ')
-
-  return (
-    <div>
-      <label htmlFor={name} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      <input
-        id={name}
-        type={type}
-        autoComplete="off"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        className={inputClassName(Boolean(error))}
-        {...inputProps}
-      />
-      {hint && (
-        <p id={`${name}-hint`} className="mt-1 text-sm text-slate-500">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${name}-error`} className="mt-1 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
-
 export function RegisterPatientForm({ onRegistered }: Props) {
   const {
     register,
@@ -139,70 +92,89 @@ export function RegisterPatientForm({ onRegistered }: Props) {
     registerMutation.error && !(registerMutation.error instanceof PatientValidationError)
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field
-          name="lastName"
-          label="Nom"
-          error={errors.lastName?.message}
-          inputProps={register('lastName')}
+    <form onSubmit={onSubmit} noValidate className="space-y-8">
+      <fieldset className="space-y-5">
+        <legend className="text-sm font-semibold text-slate-900">Identité</legend>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
+            id="lastName"
+            label="Nom"
+            autoComplete="off"
+            icon={<User />}
+            error={errors.lastName?.message}
+            {...register('lastName')}
+          />
+          <TextField
+            id="firstName"
+            label="Prénom"
+            autoComplete="off"
+            icon={<User />}
+            error={errors.firstName?.message}
+            {...register('firstName')}
+          />
+        </div>
+        <TextField
+          id="birthDate"
+          label="Date de naissance"
+          type="date"
+          max={todayIso()}
+          error={errors.birthDate?.message}
+          className="sm:max-w-xs"
+          {...register('birthDate')}
         />
-        <Field
-          name="firstName"
-          label="Prénom"
-          error={errors.firstName?.message}
-          inputProps={register('firstName')}
-        />
+      </fieldset>
+
+      <div className="border-t border-slate-100 pt-8">
+        <fieldset className="space-y-5">
+          <legend className="text-sm font-semibold text-slate-900">
+            Assurance maladie
+          </legend>
+          <TextField
+            id="nam"
+            label="NAM"
+            autoComplete="off"
+            placeholder="TREJ 8512 0112"
+            icon={<IdCard />}
+            hint="4 lettres suivies de 8 chiffres, par exemple TREJ 8512 0112."
+            error={errors.nam?.message}
+            className="sm:max-w-md"
+            {...register('nam')}
+          />
+        </fieldset>
       </div>
-      <Field
-        name="birthDate"
-        label="Date de naissance"
-        type="date"
-        error={errors.birthDate?.message}
-        inputProps={register('birthDate')}
-      />
-      <Field
-        name="nam"
-        label="NAM"
-        hint="4 lettres suivies de 8 chiffres, par exemple TREJ 8512 0112."
-        error={errors.nam?.message}
-        inputProps={register('nam')}
-      />
 
       {existingPatient && (
-        <div
-          role="alert"
-          className="rounded-md bg-amber-50 px-3 py-3 text-sm text-amber-900 ring-1 ring-amber-200"
-        >
+        <Alert tone="warning" role="alert">
           <p>
             Un dossier existe déjà pour ce NAM : {existingPatient.lastName},{' '}
             {existingPatient.firstName}, né(e) le {existingPatient.birthDate}.
           </p>
           <Link
             to={`/patients/${existingPatient.id}`}
-            className="mt-2 inline-block font-semibold text-amber-950 underline"
+            className="mt-2 inline-flex items-center gap-1.5 font-semibold text-amber-900 underline-offset-4 hover:underline"
           >
             Ouvrir le dossier existant
+            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
-        </div>
+        </Alert>
       )}
 
       {unexpectedError && (
-        <p
-          role="alert"
-          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200"
-        >
+        <Alert tone="danger" role="alert">
           Une erreur est survenue. Réessayez plus tard.
-        </p>
+        </Alert>
       )}
 
-      <button
-        type="submit"
-        disabled={registerMutation.isPending}
-        className="rounded-md bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {registerMutation.isPending ? 'Enregistrement…' : 'Enregistrer le patient'}
-      </button>
+      <div className="flex justify-end border-t border-slate-100 pt-6">
+        <Button
+          type="submit"
+          loading={registerMutation.isPending}
+          icon={<Save aria-hidden="true" className="size-4" />}
+          className="w-full sm:w-auto"
+        >
+          {registerMutation.isPending ? 'Enregistrement…' : 'Enregistrer le patient'}
+        </Button>
+      </div>
     </form>
   )
 }

@@ -6,6 +6,7 @@ use App\Features\Patient\Application\Exceptions\PatientAlreadyRegistered;
 use App\Features\Patient\Application\Ports\PatientRepository;
 use App\Features\Patient\Domain\Nam;
 use App\Features\Patient\Domain\Patient;
+use Illuminate\Support\Str;
 
 final class InMemoryPatientRepository implements PatientRepository
 {
@@ -32,6 +33,35 @@ final class InMemoryPatientRepository implements PatientRepository
         }
 
         $this->patients[$patient->id()->value()] = $patient;
+    }
+
+    public function searchByName(string $term, int $limit): array
+    {
+        $words = explode(' ', $this->normalize($term));
+
+        $found = array_filter($this->patients, function (Patient $patient) use ($words) {
+            $name = $this->normalize("{$patient->lastName()} {$patient->firstName()}");
+
+            foreach ($words as $word) {
+                if (! str_contains($name, $word)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        usort($found, fn (Patient $a, Patient $b) => strcmp(
+            $this->normalize("{$a->lastName()} {$a->firstName()}"),
+            $this->normalize("{$b->lastName()} {$b->firstName()}"),
+        ));
+
+        return array_slice($found, 0, $limit);
+    }
+
+    private function normalize(string $text): string
+    {
+        return Str::of($text)->ascii()->lower()->squish()->toString();
     }
 
     public function count(): int

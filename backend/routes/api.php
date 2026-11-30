@@ -2,6 +2,7 @@
 
 use App\Enums\Ability;
 use App\Features\Patient\Infrastructure\Http\RegisterPatientController;
+use App\Features\Patient\Infrastructure\Http\SearchPatientsController;
 use App\Http\Controllers\Accounts\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\SetPasswordController;
@@ -22,6 +23,10 @@ Route::get('/user', fn (Request $request) => new UserResource($request->user()))
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth:sanctum');
+
+Route::get('/patients', SearchPatientsController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::SearchPatients);
 
 Route::post('/patients', RegisterPatientController::class)
     ->middleware('auth:sanctum')

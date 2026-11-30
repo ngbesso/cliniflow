@@ -30,6 +30,7 @@ final readonly class EloquentPatientRepository implements PatientRepository
                 'id' => $patient->id()->value(),
                 'last_name' => $patient->lastName(),
                 'first_name' => $patient->firstName(),
+                'search_name' => SearchName::of($patient->lastName(), $patient->firstName()),
                 'birth_date' => $patient->birthDate()->format('Y-m-d'),
                 'nam_encrypted' => $patient->nam()->value(),
                 'nam_fingerprint' => $this->fingerprint->of($patient->nam()),
@@ -41,6 +42,24 @@ final readonly class EloquentPatientRepository implements PatientRepository
                 $this->findByNam($patient->nam()) ?? throw new LogicException('Dossier introuvable après un doublon.'),
             );
         }
+    }
+
+    public function searchByName(string $term, int $limit): array
+    {
+        $query = PatientModel::query();
+
+        foreach (explode(' ', SearchName::normalize($term)) as $word) {
+            // « ! » comme caractère d'échappement : % et _ restent de simples
+            // caractères, avec la même syntaxe sous MySQL et SQLite.
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word);
+            $query->whereRaw("search_name LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
+        }
+
+        return array_values($query->orderBy('search_name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (PatientModel $model) => $this->toDomain($model))
+            ->all());
     }
 
     private function toDomain(PatientModel $model): Patient

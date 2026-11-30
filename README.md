@@ -30,6 +30,33 @@ cliniflow/
 
 Les instructions arrivent avec la tâche CLF-34 (Docker Compose).
 
+## Documentation de l'API
+
+Tout est dans [`docs/api/`](docs/api/) :
+
+| Fichier | Contenu |
+|---|---|
+| [`openapi.yaml`](docs/api/openapi.yaml) | Spécification OpenAPI 3.1 : routes, corps des requêtes, réponses, erreurs, droits par rôle |
+| [`cliniflow.postman_collection.json`](docs/api/cliniflow.postman_collection.json) | Collection Postman : une requête par cas, avec ses tests |
+| [`local.postman_environment.json`](docs/api/local.postman_environment.json) | Environnement Postman local (URL, comptes de démonstration) |
+
+**Lire la spécification** : l'ouvrir dans [Swagger Editor](https://editor.swagger.io) ou avec l'extension OpenAPI de votre éditeur.
+
+**Utiliser la collection dans Postman** : importer la collection et l'environnement, choisir l'environnement « CliniFlow — local », puis lancer la collection entière avec le Runner. Les requêtes s'enchaînent : chacune prépare la suivante.
+
+L'authentification est gérée automatiquement : la collection appelle `/sanctum/csrf-cookie`, envoie l'en-tête `Origin` attendu par Sanctum et recopie le jeton `XSRF-TOKEN` dans l'en-tête `X-XSRF-TOKEN`.
+
+**En ligne de commande** (Node requis sur la machine) :
+
+```bash
+make up
+docker compose exec app php artisan migrate:fresh --seed   # comptes de démonstration
+make api-lint   # valider la spécification
+make api-test   # lancer la collection avec Newman
+```
+
+À chaque changement d'API, mettre à jour la spécification et la collection dans la même PR.
+
 ## Contribuer
 
 Le flux de travail (branches, commits, pull requests) est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).

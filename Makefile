@@ -1,10 +1,10 @@
 # Raccourcis pour les commandes du projet. Usage : make <cible>
 # « make help » liste toutes les cibles.
 
-.PHONY: help up down build sh logs ps hooks format lint analyse test quality
+.PHONY: help up down build sh logs ps hooks format lint analyse test quality api-lint api-test
 
 help:     ## Afficher cette aide
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 # --- Environnement --------------------------------------------
 up:       ## Démarrer l'environnement (avec le front)
@@ -48,3 +48,10 @@ test:     ## Lancer tous les tests (back et front)
 	docker compose run --rm -T front npm run test:run
 
 quality: format lint analyse test ## Tout vérifier, comme le fera la CI
+
+# --- Documentation de l'API ------------------------------------
+api-lint: ## Valider la spécification OpenAPI (Node requis)
+	npx --yes @redocly/cli@1.34.3 lint docs/api/openapi.yaml --config docs/api/redocly.yaml
+
+api-test: ## Lancer la collection Postman contre l'API locale (Node requis, base « seedée »)
+	npx --yes newman@6.2.1 run docs/api/cliniflow.postman_collection.json -e docs/api/local.postman_environment.json

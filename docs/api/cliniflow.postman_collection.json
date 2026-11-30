@@ -1,0 +1,877 @@
+{
+  "info": {
+    "_postman_id": "84f7f720-e548-5dc8-977b-d89069d67129",
+    "name": "CliniFlow API",
+    "description": "Requêtes et tests de l'API CliniFlow. La spécification complète est dans `docs/api/openapi.yaml`.\n\nLes dossiers s'enchaînent dans l'ordre : lancer la collection entière (Runner ou Newman) plutôt qu'une requête isolée. Données fictives uniquement.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// En-têtes communs : réponses JSON, origine reconnue par Sanctum",
+          "// (SANCTUM_STATEFUL_DOMAINS) et jeton CSRF pour les requêtes qui écrivent.",
+          "pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });",
+          "pm.request.headers.upsert({ key: 'Origin', value: pm.environment.get('origin') });",
+          "pm.request.headers.upsert({ key: 'Referer', value: pm.environment.get('origin') + '/' });",
+          "",
+          "const token = pm.environment.get('xsrfToken');",
+          "if (token && pm.request.method !== 'GET') {",
+          "    pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Laravel renvoie un nouveau cookie XSRF-TOKEN à chaque réponse : on garde",
+          "// toujours le dernier pour les requêtes suivantes.",
+          "const xsrf = pm.cookies.get('XSRF-TOKEN');",
+          "if (xsrf) {",
+          "    pm.environment.set('xsrfToken', decodeURIComponent(xsrf));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Système",
+      "description": "État de l'application.",
+      "item": [
+        {
+          "name": "Vérifier l'état de l'application",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Teste la base de données et Redis. Répond 503 si un service est en panne."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Réponse 200 ou 503', () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "",
+                  "const health = pm.response.json();",
+                  "pm.test('Statut et vérifications présents', () => {",
+                  "    pm.expect(health.status).to.be.oneOf(['ok', 'degraded']);",
+                  "    pm.expect(health.checks).to.have.all.keys('database', 'redis');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentification — infirmière",
+      "description": "Parcours d'une infirmière : connexion, utilisateur courant, déconnexion.",
+      "item": [
+        {
+          "name": "Obtenir le cookie CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sanctum/csrf-cookie",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sanctum",
+                "csrf-cookie"
+              ]
+            },
+            "description": "À appeler avant toute requête qui écrit : dépose le cookie XSRF-TOKEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cookie déposé (204)', () => pm.response.to.have.status(204));",
+                  "pm.test('Cookie XSRF-TOKEN présent', () => pm.expect(pm.cookies.has('XSRF-TOKEN')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion refusée (mauvais mot de passe)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{nurseEmail}}\",\n  \"password\": \"mauvais-mot-de-passe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusée (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Message générique', () => {",
+                  "    pm.expect(pm.response.json().errors.email[0]).to.eql('Identifiants invalides.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Se connecter (infirmière)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{nurseEmail}}\",\n  \"password\": \"{{nursePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session ouverte (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const user = pm.response.json().data;",
+                  "pm.test('Rôle nurse', () => pm.expect(user.role).to.eql('nurse'));",
+                  "pm.test('Droits renvoyés', () => pm.expect(user.abilities).to.be.an('array').that.is.not.empty);",
+                  "pm.environment.set('nurseId', user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtenir l'utilisateur connecté",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Utilisateur renvoyé (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('C\\'est bien l\\'infirmière', () => {",
+                  "    pm.expect(pm.response.json().data.id).to.eql(pm.environment.get('nurseId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Patients",
+      "description": "Enregistrement d'un patient (infirmière ou médecin). Suppose la session infirmière ouverte.",
+      "item": [
+        {
+          "name": "Enregistrer un patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Tremblay\",\n  \"firstName\": \"Julie\",\n  \"birthDate\": \"1985-12-01\",\n  \"nam\": \"{{nam}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// NAM fictif et unique à chaque exécution : 4 lettres + 8 chiffres.",
+                  "const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';",
+                  "let nam = '';",
+                  "for (let i = 0; i < 4; i++) nam += letters[Math.floor(Math.random() * 26)];",
+                  "for (let i = 0; i < 8; i++) nam += Math.floor(Math.random() * 10);",
+                  "pm.environment.set('nam', nam);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dossier créé (201)', () => pm.response.to.have.status(201));",
+                  "",
+                  "const patient = pm.response.json().data;",
+                  "pm.test('Identité renvoyée', () => {",
+                  "    pm.expect(patient.lastName).to.eql('Tremblay');",
+                  "    pm.expect(patient.birthDate).to.eql('1985-12-01');",
+                  "});",
+                  "pm.test('Le NAM n\\'est jamais renvoyé', () => pm.expect(patient).to.not.have.property('nam'));",
+                  "pm.environment.set('patientId', patient.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NAM déjà connu → dossier existant proposé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Autre\",\n  \"firstName\": \"Personne\",\n  \"birthDate\": \"1990-01-01\",\n  \"nam\": \"{{nam}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conflit (409)', () => pm.response.to.have.status(409));",
+                  "pm.test('Le dossier existant est proposé', () => {",
+                  "    pm.expect(pm.response.json().existingPatient.id).to.eql(pm.environment.get('patientId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NAM mal formé → erreur sous le champ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Tremblay\",\n  \"firstName\": \"Julie\",\n  \"birthDate\": \"1985-12-01\",\n  \"nam\": \"ABC123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Erreur sur le champ nam', () => {",
+                  "    pm.expect(pm.response.json().errors.nam[0]).to.eql('Le NAM doit contenir 4 lettres suivies de 8 chiffres.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Date de naissance future → refusée",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Tremblay\",\n  \"firstName\": \"Julie\",\n  \"birthDate\": \"2999-01-01\",\n  \"nam\": \"TREJ85120112\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Erreur sur le champ birthDate', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('birthDate');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Droits et fin de session",
+      "description": "L'infirmière n'a pas accès aux comptes, puis se déconnecte.",
+      "item": [
+        {
+          "name": "Comptes interdits à l'infirmière",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Se déconnecter",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session fermée (204)', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Utilisateur courant sans session",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "user"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Non authentifié (401)', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Comptes — administrateur",
+      "description": "Gestion des comptes du personnel. Suppose les comptes de démonstration (DemoUsersSeeder) : un seul administrateur actif.",
+      "item": [
+        {
+          "name": "Se connecter (administrateur)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session ouverte (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const user = pm.response.json().data;",
+                  "pm.test('Rôle admin', () => pm.expect(user.role).to.eql('admin'));",
+                  "pm.test('Droits renvoyés', () => pm.expect(user.abilities).to.be.an('array').that.is.not.empty);",
+                  "pm.environment.set('adminId', user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les comptes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Liste renvoyée (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const accounts = pm.response.json().data;",
+                  "pm.test('Chaque compte a un rôle et un statut', () => {",
+                  "    pm.expect(accounts).to.be.an('array').that.is.not.empty;",
+                  "    accounts.forEach((account) => {",
+                  "        pm.expect(account).to.include.keys('id', 'name', 'email', 'role', 'roleLabel', 'isActive');",
+                  "        pm.expect(account).to.not.have.property('password');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un compte",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts"
+              ]
+            },
+            "description": "Envoie à la personne un courriel avec le lien pour définir son mot de passe (visible dans Mailpit).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Compte Postman\",\n  \"email\": \"{{newAccountEmail}}\",\n  \"role\": \"nurse\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('newAccountEmail', `postman-${Date.now()}@cliniflow.test`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Compte créé (201)', () => pm.response.to.have.status(201));",
+                  "",
+                  "const account = pm.response.json().data;",
+                  "pm.test('Compte actif avec le bon rôle', () => {",
+                  "    pm.expect(account.role).to.eql('nurse');",
+                  "    pm.expect(account.isActive).to.be.true;",
+                  "});",
+                  "pm.environment.set('newAccountId', account.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Courriel déjà utilisé → refusé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Doublon\",\n  \"email\": \"{{newAccountEmail}}\",\n  \"role\": \"doctor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Erreur sur le courriel', () => {",
+                  "    pm.expect(pm.response.json().errors.email[0]).to.eql('Ce courriel est déjà utilisé.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Désactiver le compte créé",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{newAccountId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{newAccountId}}",
+                "deactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Compte désactivé (204)', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dernier administrateur actif → refusé",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{adminId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{adminId}}",
+                "deactivate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Message explicite', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Impossible de désactiver le dernier administrateur actif.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Se déconnecter (administrateur)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session fermée (204)', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mot de passe",
+      "description": "Définir son mot de passe à partir du lien reçu par courriel.",
+      "item": [
+        {
+          "name": "Lien invalide → refusé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/password/set",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "password",
+                "set"
+              ]
+            },
+            "description": "Pour un vrai lien, copier `token` et `email` depuis le courriel reçu dans Mailpit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"jeton-invalide\",\n  \"email\": \"{{nurseEmail}}\",\n  \"password\": \"cliniflow2026\",\n  \"password_confirmation\": \"cliniflow2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Lien signalé invalide', () => {",
+                  "    pm.expect(pm.response.json().errors.token[0]).to.eql('Ce lien est invalide ou a expiré.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

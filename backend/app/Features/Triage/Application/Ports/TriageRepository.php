@@ -13,4 +13,12 @@ interface TriageRepository
      * @throws TriageAlreadyInProgress si le patient a déjà un triage en cours
      */
     public function add(Triage $triage): void;
+
+    public function findById(string $triageId): ?Triage;
+
+    /**
+     * Enregistre les changements d'un triage existant (mesure actuelle,
+     * historique et statut).
+     */
+    public function save(Triage $triage): void;
 }

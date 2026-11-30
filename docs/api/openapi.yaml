@@ -45,7 +45,7 @@ info:
     |---|:-:|:-:|:-:|
     | Rechercher un patient | ✓ | ✓ | |
     | Enregistrer un patient | ✓ | ✓ | |
-    | Enregistrer un triage | ✓ | | |
+    | Enregistrer ou corriger un triage | ✓ | | |
     | Gérer les comptes | | | ✓ |
 servers:
   - url: http://localhost:8080
@@ -383,6 +383,72 @@ paths:
                 message: La SpO2 doit être comprise entre 50 et 100 %.
                 errors: { spo2: [La SpO2 doit être comprise entre 50 et 100 %.] }
 
+  /api/triages/{triageId}:
+    put:
+      tags: [Triage]
+      operationId: reviseTriage
+      summary: Corriger les signes vitaux d'un triage en cours
+      description: |
+        Remplace la mesure actuelle (signes vitaux et symptômes) par une nouvelle et
+        recalcule la priorité. L'ancienne mesure est conservée dans `history`, avec
+        l'infirmière et l'heure. Impossible une fois le triage validé. Réservé aux
+        infirmières.
+      parameters:
+        - name: triageId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordTriageRequest' }
+            example:
+              spo2: 98
+              heartRate: 80
+              respiratoryRate: 16
+              systolicBloodPressure: 120
+              temperature: 37.0
+              pain: 6
+              consciousness: alert
+              symptoms: []
+      responses:
+        '200':
+          description: Triage corrigé, priorité recalculée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Triage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Triage introuvable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Triage introuvable. }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: Triage validé (message seul), ou valeur invalide (erreurs par champ).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/ValidationError'
+              examples:
+                valide:
+                  summary: Triage validé
+                  value: { message: 'Ce triage est validé : il ne peut plus être modifié.' }
+                valeurImpossible:
+                  summary: Valeur hors de la plage acceptée
+                  value:
+                    message: La SpO2 doit être comprise entre 50 et 100 %.
+                    errors: { spo2: [La SpO2 doit être comprise entre 50 et 100 %.] }
+
   /api/accounts:
     get:
       tags: [Comptes]
@@ -688,16 +754,13 @@ components:
               description: Symptômes cochés (liste vide si aucun).
               items: { $ref: '#/components/schemas/Symptom' }
 
-    Triage:
+    TriageMeasurement:
       type: object
-      required: [id, patientId, nurseId, priority, priorityLabel, targetMinutes, reasons, vitals, symptoms, status, recordedAt]
+      description: Une mesure du triage et la priorité qui en découle.
+      required: [priority, priorityLabel, reasons, vitals, symptoms, measuredBy, measuredAt]
       properties:
-        id: { type: string, format: uuid }
-        patientId: { type: string, format: uuid }
-        nurseId: { type: integer, description: Infirmière qui a fait le triage. }
         priority: { type: integer, minimum: 1, maximum: 5, description: '1 = P1 (immédiat) … 5 = P5 (non urgent).' }
         priorityLabel: { type: string, examples: [Réanimation] }
-        targetMinutes: { type: integer, description: Délai cible avant la prise en charge., examples: [0] }
         reasons:
           type: array
           description: Critères anormaux, du plus urgent au moins urgent. Vide si tout est normal.
@@ -707,8 +770,26 @@ components:
         symptoms:
           type: array
           items: { $ref: '#/components/schemas/Symptom' }
-        status: { type: string, enum: [in_progress, validated] }
-        recordedAt: { type: string, format: date-time }
+        measuredBy: { type: integer, description: Infirmière qui a pris la mesure. }
+        measuredAt: { type: string, format: date-time }
+
+    Triage:
+      allOf:
+        - $ref: '#/components/schemas/TriageMeasurement'
+        - type: object
+          description: La mesure actuelle, plus les informations du triage.
+          required: [id, patientId, nurseId, targetMinutes, history, status, recordedAt]
+          properties:
+            id: { type: string, format: uuid }
+            patientId: { type: string, format: uuid }
+            nurseId: { type: integer, description: Infirmière qui a ouvert le triage. }
+            targetMinutes: { type: integer, description: Délai cible avant la prise en charge., examples: [0] }
+            history:
+              type: array
+              description: Mesures remplacées, de la plus ancienne à la plus récente.
+              items: { $ref: '#/components/schemas/TriageMeasurement' }
+            status: { type: string, enum: [in_progress, validated] }
+            recordedAt: { type: string, format: date-time, description: Ouverture du triage. }
 
     TriageConflict:
       type: object

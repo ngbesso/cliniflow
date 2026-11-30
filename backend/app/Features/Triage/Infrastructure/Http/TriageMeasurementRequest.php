@@ -2,14 +2,15 @@
 
 namespace App\Features\Triage\Infrastructure\Http;
 
-use App\Features\Triage\Application\RecordTriage\RecordTriageInput;
+use App\Features\Triage\Application\MeasurementInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Vérifie la présence et le type des champs. Les plages acceptées et la
+ * Signes vitaux et symptômes d'un triage, à l'enregistrement comme à la
+ * correction. Vérifie la présence et le type des champs. Les plages acceptées et la
  * grille de priorité restent dans le Domaine.
  */
-final class RecordTriageRequest extends FormRequest
+final class TriageMeasurementRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -55,14 +56,12 @@ final class RecordTriageRequest extends FormRequest
         ];
     }
 
-    public function toInput(string $patientId, int $nurseId): RecordTriageInput
+    public function measurement(): MeasurementInput
     {
         /** @var list<string> $symptoms */
         $symptoms = array_values($this->array('symptoms'));
 
-        return new RecordTriageInput(
-            patientId: $patientId,
-            nurseId: $nurseId,
+        return new MeasurementInput(
             spo2: $this->integer('spo2'),
             heartRate: $this->integer('heartRate'),
             respiratoryRate: $this->integer('respiratoryRate'),

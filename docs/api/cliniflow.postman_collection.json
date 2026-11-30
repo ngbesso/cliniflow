@@ -728,6 +728,106 @@
           ]
         },
         {
+          "name": "Corriger les signes vitaux (P1 → P3)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 6,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Triage corrigé (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const triage = pm.response.json().data;",
+                  "pm.test('Priorité recalculée', () => {",
+                  "    pm.expect(triage.priority).to.eql(3);",
+                  "    pm.expect(triage.reasons).to.eql(['Douleur 6/10 → P3']);",
+                  "});",
+                  "pm.test('Ancienne mesure conservée', () => {",
+                  "    pm.expect(triage.history).to.have.lengthOf(1);",
+                  "    pm.expect(triage.history[0].priority).to.eql(1);",
+                  "    pm.expect(triage.history[0].vitals.spo2).to.eql(88);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Triage inconnu → 404",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Introuvable (404)', () => pm.response.to.have.status(404));",
+                  "pm.test('Message sans détail technique', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Triage introuvable.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Patient inconnu → 404",
           "request": {
             "method": "POST",
@@ -1017,6 +1117,49 @@
                 "patients",
                 "{{patientId}}",
                 "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Correction de triage interdite à l'administrateur",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}"
               ]
             }
           },

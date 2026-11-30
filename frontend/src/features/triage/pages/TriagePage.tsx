@@ -69,6 +69,7 @@ function PatientPicker({ onPick }: { onPick: (patient: Patient) => void }) {
 export function TriagePage() {
   const [patient, setPatient] = useState<Patient | null>(null)
   const [triage, setTriage] = useState<Triage | null>(null)
+  const [triageToRevise, setTriageToRevise] = useState<Triage | null>(null)
 
   const patientName = patient ? `${patient.firstName} ${patient.lastName}` : ''
 
@@ -89,7 +90,7 @@ export function TriagePage() {
       <Card className="p-6 sm:p-8">
         {!patient && <PatientPicker onPick={setPatient} />}
 
-        {patient && !triage && (
+        {patient && (!triage || triageToRevise) && (
           <>
             <div className="mb-8 flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200/70">
               <Avatar name={patientName} />
@@ -103,19 +104,39 @@ export function TriagePage() {
                 variant="ghost"
                 className="px-3 py-1.5"
                 icon={<ArrowLeftRight aria-hidden="true" className="size-4" />}
-                onClick={() => setPatient(null)}
+                onClick={() => {
+                  setPatient(null)
+                  setTriage(null)
+                  setTriageToRevise(null)
+                }}
               >
                 Changer de patient
               </Button>
             </div>
-            <TriageForm patientId={patient.id} onRecorded={setTriage} />
+            {triageToRevise && (
+              <p className="mb-6 text-sm text-slate-600">
+                Correction du triage en cours : la nouvelle mesure remplace l’actuelle,
+                qui reste conservée dans l’historique.
+              </p>
+            )}
+            <TriageForm
+              key={triageToRevise?.id ?? 'new'}
+              patientId={patient.id}
+              triageToRevise={triageToRevise ?? undefined}
+              onRecorded={(recorded) => {
+                setTriage(recorded)
+                setTriageToRevise(null)
+              }}
+              onReviseExisting={setTriageToRevise}
+            />
           </>
         )}
 
-        {patient && triage && (
+        {patient && triage && !triageToRevise && (
           <TriageResult
             triage={triage}
             patientName={patientName}
+            onRevise={() => setTriageToRevise(triage)}
             onNext={() => {
               setTriage(null)
               setPatient(null)

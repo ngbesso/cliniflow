@@ -2,6 +2,7 @@
 
 use App\Features\Triage\Application\Exceptions\PatientNotFound;
 use App\Features\Triage\Application\Exceptions\TriageAlreadyInProgress;
+use App\Features\Triage\Application\MeasurementInput;
 use App\Features\Triage\Application\RecordTriage\RecordTriage;
 use App\Features\Triage\Application\RecordTriage\RecordTriageInput;
 use App\Features\Triage\Domain\Exceptions\InvalidVitalSign;
@@ -16,9 +17,18 @@ const PATIENT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
  */
 function triageInput(array $overrides = []): RecordTriageInput
 {
-    return new RecordTriageInput(...array_merge([
-        'patientId' => PATIENT_ID,
-        'nurseId' => 7,
+    $patientId = $overrides['patientId'] ?? PATIENT_ID;
+    unset($overrides['patientId']);
+
+    return new RecordTriageInput($patientId, 7, measurementInput($overrides));
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ */
+function measurementInput(array $overrides = []): MeasurementInput
+{
+    return new MeasurementInput(...array_merge([
         'spo2' => 98,
         'heartRate' => 80,
         'respiratoryRate' => 16,

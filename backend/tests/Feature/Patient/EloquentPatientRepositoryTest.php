@@ -62,3 +62,49 @@ it('refuses a second record with the same NAM at the database level', function (
 
     expect(DB::table('patients')->count())->toBe(1);
 });
+
+function patientNamed(string $lastName, string $firstName, string $nam): Patient
+{
+    return Patient::register(
+        PatientId::generate(),
+        $lastName,
+        $firstName,
+        new DateTimeImmutable('1985-12-01'),
+        Nam::fromString($nam),
+        new DateTimeImmutable('2026-11-30'),
+    );
+}
+
+it('searches by name without caring about accents or case, sorted by name', function () {
+    $this->repository->add(patientNamed('Tremblay', 'Hélène', 'TREH85120112'));
+    $this->repository->add(patientNamed('Bérubé', 'Hélène', 'BERH85120112'));
+    $this->repository->add(patientNamed('Roy', 'Marc', 'ROYM85120112'));
+
+    $found = $this->repository->searchByName('HELENE', 20);
+
+    expect(array_map(fn (Patient $p) => $p->lastName(), $found))->toBe(['Bérubé', 'Tremblay']);
+});
+
+it('requires every word to match', function () {
+    $this->repository->add(patientNamed('Tremblay', 'Julie', 'TREJ85120112'));
+    $this->repository->add(patientNamed('Tremblay', 'Marc', 'TREM85120112'));
+
+    expect($this->repository->searchByName('tremblay jul', 20))->toHaveCount(1);
+});
+
+it('treats % and _ as plain characters', function () {
+    $this->repository->add(patientNamed('Tremblay', 'Julie', 'TREJ85120112'));
+    $this->repository->add(patientNamed('Pour_cent', 'Marc', 'POUM85120112'));
+
+    expect($this->repository->searchByName('r_c', 20))->toHaveCount(1)
+        ->and($this->repository->searchByName('%%', 20))->toBe([])
+        ->and($this->repository->searchByName('__', 20))->toBe([]);
+});
+
+it('limits the number of results', function () {
+    foreach (range(1, 5) as $i) {
+        $this->repository->add(patientNamed('Tremblay', "Patient{$i}", sprintf('TREP%08d', $i)));
+    }
+
+    expect($this->repository->searchByName('tremblay', 3))->toHaveCount(3);
+});

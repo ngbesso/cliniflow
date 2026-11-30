@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 const ACCESS_MATRIX = [
     'nurse' => [
         'register-patient' => true,
+        'search-patients' => true,
         'perform-triage' => true,
         'take-charge-of-patient' => false,
         'view-lab-results' => false,
@@ -21,6 +22,7 @@ const ACCESS_MATRIX = [
     ],
     'doctor' => [
         'register-patient' => true,
+        'search-patients' => true,
         'perform-triage' => false,
         'take-charge-of-patient' => true,
         'view-lab-results' => true,
@@ -29,6 +31,7 @@ const ACCESS_MATRIX = [
     ],
     'admin' => [
         'register-patient' => false,
+        'search-patients' => false,
         'perform-triage' => false,
         'take-charge-of-patient' => false,
         'view-lab-results' => false,

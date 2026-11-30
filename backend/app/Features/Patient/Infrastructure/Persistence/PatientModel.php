@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $id
  * @property string $last_name
  * @property string $first_name
+ * @property string $search_name
  * @property CarbonImmutable $birth_date
  * @property string $nam_encrypted
  * @property string $nam_fingerprint

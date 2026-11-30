@@ -23,8 +23,8 @@ enum Role: string
     public function abilities(): array
     {
         return match ($this) {
-            self::Nurse => [Ability::RegisterPatient, Ability::PerformTriage],
-            self::Doctor => [Ability::RegisterPatient, Ability::TakeChargeOfPatient, Ability::ViewLabResults],
+            self::Nurse => [Ability::RegisterPatient, Ability::SearchPatients, Ability::PerformTriage],
+            self::Doctor => [Ability::RegisterPatient, Ability::SearchPatients, Ability::TakeChargeOfPatient, Ability::ViewLabResults],
             self::Admin => [Ability::ManageAccounts, Ability::ViewAuditLog],
         };
     }

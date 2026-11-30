@@ -24,7 +24,7 @@ it('logs in an active user with valid credentials', function () {
                 'email' => 'julie@cliniflow.test',
                 'role' => 'nurse',
                 'roleLabel' => 'Infirmière',
-                'abilities' => ['register-patient', 'perform-triage'],
+                'abilities' => ['register-patient', 'search-patients', 'perform-triage'],
             ],
         ]);
 

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { HttpError, request } from '../../../shared/api/httpClient'
+import { getJson, HttpError, request } from '../../../shared/api/httpClient'
 
 export const patientSchema = z.object({
   id: z.string(),
@@ -77,4 +77,28 @@ export async function registerPatient(
   }
 
   throw new HttpError(status, body)
+}
+
+export type SearchPatientsResult = {
+  patients: Patient[]
+  exactMatch: boolean
+}
+
+const searchResponseSchema = z.object({
+  data: z.array(patientSchema),
+  meta: z.object({ exactMatch: z.boolean() }),
+})
+
+export async function searchPatients(term: string): Promise<SearchPatientsResult> {
+  const { status, body } = await getJson(
+    `/api/patients?${new URLSearchParams({ q: term })}`,
+  )
+
+  if (status !== 200) {
+    throw new HttpError(status, body)
+  }
+
+  const { data, meta } = searchResponseSchema.parse(body)
+
+  return { patients: data, exactMatch: meta.exactMatch }
 }

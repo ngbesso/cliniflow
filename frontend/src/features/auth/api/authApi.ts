@@ -8,6 +8,7 @@ import {
 
 export const abilitySchema = z.enum([
   'register-patient',
+  'search-patients',
   'perform-triage',
   'take-charge-of-patient',
   'view-lab-results',

@@ -5,6 +5,7 @@ import { LoginPage } from '../features/auth/pages/LoginPage'
 import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage'
 import { HomePage } from '../features/home/pages/HomePage'
 import { RegisterPatientPage } from '../features/patients/pages/RegisterPatientPage'
+import { SearchPatientsPage } from '../features/patients/pages/SearchPatientsPage'
 import { AppShell } from './AppShell'
 
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
         }
       >
         <Route path="/" element={<HomePage />} />
+        <Route path="/patients" element={<SearchPatientsPage />} />
         <Route path="/patients/nouveau" element={<RegisterPatientPage />} />
         <Route path="/comptes" element={<AccountsPage />} />
       </Route>

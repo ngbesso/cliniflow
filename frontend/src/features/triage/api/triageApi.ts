@@ -20,24 +20,45 @@ export const consciousnessOptions = [
 export type Symptom = (typeof symptomOptions)[number]['value']
 export type Consciousness = (typeof consciousnessOptions)[number]['value']
 
-export const triageSchema = z.object({
+const vitalsSchema = z.object({
+  spo2: z.number(),
+  heartRate: z.number(),
+  respiratoryRate: z.number(),
+  systolicBloodPressure: z.number(),
+  temperature: z.number(),
+  pain: z.number(),
+  consciousness: z.enum(['alert', 'voice', 'pain', 'unresponsive']),
+})
+
+const symptomsSchema = z.array(
+  z.enum([
+    'chest-pain',
+    'respiratory-distress',
+    'stroke-signs',
+    'severe-bleeding',
+    'open-fracture',
+    'poisoning',
+  ]),
+)
+
+export const measurementSchema = z.object({
+  priority: z.number().int().min(1).max(5),
+  priorityLabel: z.string(),
+  reasons: z.array(z.string()),
+  vitals: vitalsSchema,
+  symptoms: symptomsSchema,
+  measuredBy: z.number(),
+  measuredAt: z.string(),
+})
+
+export type Measurement = z.infer<typeof measurementSchema>
+
+export const triageSchema = measurementSchema.extend({
   id: z.string(),
   patientId: z.string(),
   nurseId: z.number(),
-  priority: z.number().int().min(1).max(5),
-  priorityLabel: z.string(),
   targetMinutes: z.number(),
-  reasons: z.array(z.string()),
-  vitals: z.object({
-    spo2: z.number(),
-    heartRate: z.number(),
-    respiratoryRate: z.number(),
-    systolicBloodPressure: z.number(),
-    temperature: z.number(),
-    pain: z.number(),
-    consciousness: z.string(),
-  }),
-  symptoms: z.array(z.string()),
+  history: z.array(measurementSchema),
   status: z.string(),
   recordedAt: z.string(),
 })
@@ -114,6 +135,48 @@ export async function recordTriage(
     const fieldErrors: Partial<Record<TriageField, string>> = {}
     for (const field of fields) {
       const message = validation.data.errors?.[field]?.[0]
+      if (message) {
+        fieldErrors[field] = message
+      }
+    }
+
+    throw new TriageValidationError(validation.data.message, fieldErrors)
+  }
+
+  throw new HttpError(status, body)
+}
+
+/** Le triage est validé : il ne peut plus être modifié. */
+export class TriageLockedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TriageLockedError'
+  }
+}
+
+export async function reviseTriage(
+  triageId: string,
+  values: RecordTriageValues,
+): Promise<Triage> {
+  const { status, body } = await request(
+    'PUT',
+    `/api/triages/${encodeURIComponent(triageId)}`,
+    values,
+  )
+
+  if (status === 200) {
+    return z.object({ data: triageSchema }).parse(body).data
+  }
+
+  const validation = validationResponseSchema.safeParse(body)
+  if (status === 422 && validation.success) {
+    if (!validation.data.errors) {
+      throw new TriageLockedError(validation.data.message)
+    }
+
+    const fieldErrors: Partial<Record<TriageField, string>> = {}
+    for (const field of fields) {
+      const message = validation.data.errors[field]?.[0]
       if (message) {
         fieldErrors[field] = message
       }

@@ -1,4 +1,4 @@
-import { Clock, RotateCcw } from 'lucide-react'
+import { Clock, History, PencilLine, RotateCcw } from 'lucide-react'
 import { Button } from '../../../shared/ui/Button'
 import type { Triage } from '../api/triageApi'
 import { PriorityBadge } from './PriorityBadge'
@@ -6,7 +6,14 @@ import { PriorityBadge } from './PriorityBadge'
 type Props = {
   triage: Triage
   patientName: string
+  onRevise: () => void
   onNext: () => void
+}
+
+function time(iso: string): string {
+  return new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit' }).format(
+    new Date(iso),
+  )
 }
 
 function delayLabel(minutes: number): string {
@@ -15,7 +22,7 @@ function delayLabel(minutes: number): string {
     : `Prise en charge sous ${minutes} min`
 }
 
-export function TriageResult({ triage, patientName, onNext }: Props) {
+export function TriageResult({ triage, patientName, onRevise, onNext }: Props) {
   return (
     <div role="status" className="animate-fade-in">
       <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
@@ -47,18 +54,54 @@ export function TriageResult({ triage, patientName, onNext }: Props) {
         )}
       </div>
 
+      {triage.history.length > 0 && (
+        <div className="mt-4 rounded-xl p-4 ring-1 ring-slate-200/70">
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <History aria-hidden="true" className="size-4" />
+            Mesures précédentes
+          </p>
+          <ul
+            aria-label="Mesures précédentes"
+            className="mt-2 space-y-2 text-sm text-slate-600"
+          >
+            {[...triage.history].reverse().map((measurement) => (
+              <li key={measurement.measuredAt} className="flex items-center gap-2">
+                <span className="w-12 text-slate-400">
+                  {time(measurement.measuredAt)}
+                </span>
+                <PriorityBadge priority={measurement.priority} />
+                <span>{measurement.priorityLabel}</span>
+                <span className="text-slate-400">
+                  · SpO2 {measurement.vitals.spo2} %, douleur {measurement.vitals.pain}/10
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <p className="mt-4 text-xs text-slate-400">
         Grille fictive, sans valeur clinique (projet d’apprentissage).
       </p>
 
-      <Button
-        variant="secondary"
-        className="mt-6"
-        icon={<RotateCcw aria-hidden="true" className="size-4" />}
-        onClick={onNext}
-      >
-        Trier un autre patient
-      </Button>
+      <div className="mt-6 flex flex-wrap gap-3">
+        {triage.status === 'in_progress' && (
+          <Button
+            variant="secondary"
+            icon={<PencilLine aria-hidden="true" className="size-4" />}
+            onClick={onRevise}
+          >
+            Corriger les signes vitaux
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          icon={<RotateCcw aria-hidden="true" className="size-4" />}
+          onClick={onNext}
+        >
+          Trier un autre patient
+        </Button>
+      </div>
     </div>
   )
 }

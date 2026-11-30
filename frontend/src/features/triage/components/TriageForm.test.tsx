@@ -4,11 +4,12 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { server } from '../../../test/server'
+import type { Triage } from '../api/triageApi'
 import { TriageForm } from './TriageForm'
 
 const PATIENT_ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 
-const triage = {
+const triage: Triage = {
   id: 'tttttttt-0000-4000-8000-000000000001',
   patientId: PATIENT_ID,
   nurseId: 1,
@@ -26,6 +27,9 @@ const triage = {
     consciousness: 'alert',
   },
   symptoms: [],
+  measuredBy: 1,
+  measuredAt: '2026-11-30T10:15:00-05:00',
+  history: [],
   status: 'in_progress',
   recordedAt: '2026-11-30T10:15:00-05:00',
 }
@@ -138,5 +142,95 @@ describe('TriageForm', () => {
     )
     expect(screen.getByText('P2')).toBeInTheDocument()
     expect(onRecorded).not.toHaveBeenCalled()
+  })
+
+  it('offers to modify the triage already in progress', async () => {
+    server.use(
+      http.post('*/api/patients/:id/triages', () =>
+        HttpResponse.json(
+          {
+            message: 'Un triage est déjà en cours pour ce patient.',
+            existingTriage: triage,
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    const onReviseExisting = vi.fn()
+    renderWithProviders(
+      <TriageForm
+        patientId={PATIENT_ID}
+        onRecorded={vi.fn()}
+        onReviseExisting={onReviseExisting}
+      />,
+    )
+
+    const user = await fill()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le triage' }))
+    await user.click(await screen.findByRole('button', { name: 'Modifier ce triage' }))
+
+    expect(onReviseExisting).toHaveBeenCalledWith(triage)
+  })
+
+  describe('when correcting a triage in progress', () => {
+    it('is pre-filled with the current measurement and sends a PUT', async () => {
+      let sent: unknown = null
+      const revised = { ...triage, priority: 3, priorityLabel: 'Urgent' }
+      server.use(
+        http.put('*/api/triages/:id', async ({ request, params }) => {
+          expect(params.id).toBe(triage.id)
+          sent = await request.json()
+          return HttpResponse.json({ data: revised })
+        }),
+      )
+      const onRecorded = vi.fn()
+      renderWithProviders(
+        <TriageForm
+          patientId={PATIENT_ID}
+          triageToRevise={triage}
+          onRecorded={onRecorded}
+        />,
+      )
+
+      expect(screen.getByLabelText('SpO2')).toHaveValue(88)
+      const user = userEvent.setup()
+      await user.clear(screen.getByLabelText('Douleur (0 à 10)'))
+      await user.type(screen.getByLabelText('Douleur (0 à 10)'), '6')
+      await user.click(screen.getByRole('button', { name: 'Enregistrer la correction' }))
+
+      await vi.waitFor(() => expect(onRecorded).toHaveBeenCalledWith(revised))
+      expect(sent).toMatchObject({
+        spo2: 88,
+        pain: 6,
+        consciousness: 'alert',
+        symptoms: [],
+      })
+    })
+
+    it('explains that a validated triage can no longer be modified', async () => {
+      server.use(
+        http.put('*/api/triages/:id', () =>
+          HttpResponse.json(
+            { message: 'Ce triage est validé : il ne peut plus être modifié.' },
+            { status: 422 },
+          ),
+        ),
+      )
+      renderWithProviders(
+        <TriageForm
+          patientId={PATIENT_ID}
+          triageToRevise={triage}
+          onRecorded={vi.fn()}
+        />,
+      )
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Enregistrer la correction' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Ce triage est validé : il ne peut plus être modifié.',
+      )
+    })
   })
 })

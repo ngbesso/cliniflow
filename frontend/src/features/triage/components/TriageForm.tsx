@@ -10,8 +10,11 @@ import { TextField } from '../../../shared/ui/TextField'
 import {
   consciousnessOptions,
   recordTriage,
+  reviseTriage,
   symptomOptions,
+  TriageLockedError,
   TriageValidationError,
+  type RecordTriageResult,
   type Triage,
   type TriageField,
 } from '../api/triageApi'
@@ -56,7 +59,11 @@ type TriageFormValues = z.infer<typeof triageFormSchema>
 
 type Props = {
   patientId: string
+  /** Triage en cours à corriger : le formulaire est prérempli avec sa mesure. */
+  triageToRevise?: Triage
   onRecorded: (triage: Triage) => void
+  /** Appelé quand l'infirmière choisit de corriger le triage déjà en cours. */
+  onReviseExisting?: (triage: Triage) => void
 }
 
 const vitalFields: Array<{
@@ -73,7 +80,12 @@ const vitalFields: Array<{
   { name: 'pain', label: 'Douleur (0 à 10)', unit: '/10' },
 ]
 
-export function TriageForm({ patientId, onRecorded }: Props) {
+export function TriageForm({
+  patientId,
+  triageToRevise,
+  onRecorded,
+  onReviseExisting,
+}: Props) {
   const {
     register,
     handleSubmit,
@@ -81,11 +93,16 @@ export function TriageForm({ patientId, onRecorded }: Props) {
     formState: { errors },
   } = useForm<TriageFormValues>({
     resolver: zodResolver(triageFormSchema),
-    defaultValues: { consciousness: 'alert', symptoms: [] },
+    defaultValues: triageToRevise
+      ? { ...triageToRevise.vitals, symptoms: triageToRevise.symptoms }
+      : { consciousness: 'alert', symptoms: [] },
   })
 
   const mutation = useMutation({
-    mutationFn: (values: TriageFormValues) => recordTriage(patientId, values),
+    mutationFn: async (values: TriageFormValues): Promise<RecordTriageResult> =>
+      triageToRevise
+        ? { kind: 'created', triage: await reviseTriage(triageToRevise.id, values) }
+        : recordTriage(patientId, values),
   })
 
   const onSubmit = handleSubmit((values) => {
@@ -107,8 +124,12 @@ export function TriageForm({ patientId, onRecorded }: Props) {
 
   const existingTriage =
     mutation.data?.kind === 'alreadyInProgress' ? mutation.data.existingTriage : null
+  const lockedError =
+    mutation.error instanceof TriageLockedError ? mutation.error.message : null
   const unexpectedError =
-    mutation.error && !(mutation.error instanceof TriageValidationError)
+    mutation.error &&
+    !(mutation.error instanceof TriageValidationError) &&
+    !(mutation.error instanceof TriageLockedError)
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-8">
@@ -210,6 +231,21 @@ export function TriageForm({ patientId, onRecorded }: Props) {
             {existingTriage.priorityLabel}. Modifiez ce triage au lieu d’en créer un
             nouveau.
           </p>
+          {onReviseExisting && (
+            <button
+              type="button"
+              onClick={() => onReviseExisting(existingTriage)}
+              className="mt-2 font-semibold text-amber-900 underline-offset-4 hover:underline"
+            >
+              Modifier ce triage
+            </button>
+          )}
+        </Alert>
+      )}
+
+      {lockedError && (
+        <Alert tone="danger" role="alert">
+          {lockedError}
         </Alert>
       )}
 
@@ -226,7 +262,11 @@ export function TriageForm({ patientId, onRecorded }: Props) {
           icon={<Activity aria-hidden="true" className="size-4" />}
           className="w-full sm:w-auto"
         >
-          {mutation.isPending ? 'Calcul…' : 'Enregistrer le triage'}
+          {mutation.isPending
+            ? 'Calcul…'
+            : triageToRevise
+              ? 'Enregistrer la correction'
+              : 'Enregistrer le triage'}
         </Button>
       </div>
     </form>

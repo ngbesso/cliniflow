@@ -8,12 +8,9 @@ use App\Features\Triage\Application\Exceptions\TriageAlreadyInProgress;
 use App\Features\Triage\Application\Ports\PatientDirectory;
 use App\Features\Triage\Application\Ports\TriageRepository;
 use App\Features\Triage\Application\TriageOutput;
-use App\Features\Triage\Domain\Consciousness;
 use App\Features\Triage\Domain\Exceptions\InvalidVitalSign;
-use App\Features\Triage\Domain\Symptom;
 use App\Features\Triage\Domain\Triage;
 use App\Features\Triage\Domain\TriageId;
-use App\Features\Triage\Domain\VitalSigns;
 
 final readonly class RecordTriage
 {
@@ -34,22 +31,8 @@ final readonly class RecordTriage
             throw new PatientNotFound;
         }
 
-        $vitals = VitalSigns::create(
-            spo2: $input->spo2,
-            heartRate: $input->heartRate,
-            respiratoryRate: $input->respiratoryRate,
-            systolicBloodPressure: $input->systolicBloodPressure,
-            temperature: $input->temperature,
-            pain: $input->pain,
-            consciousness: Consciousness::tryFrom($input->consciousness)
-                ?? throw new InvalidVitalSign('Le niveau de conscience est inconnu.', 'consciousness'),
-        );
-
-        $symptoms = array_map(
-            fn (string $code) => Symptom::tryFrom($code)
-                ?? throw new InvalidVitalSign("Symptôme inconnu : {$code}.", 'symptoms'),
-            $input->symptoms,
-        );
+        $vitals = $input->measurement->vitals();
+        $symptoms = $input->measurement->symptoms();
 
         $existing = $this->triages->findInProgressForPatient($input->patientId);
         if ($existing !== null) {

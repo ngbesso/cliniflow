@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<string> $symptoms
  * @property int $priority
  * @property list<string> $reasons
+ * @property int|null $measured_by
+ * @property CarbonImmutable|null $measured_at
  * @property string $status
  * @property CarbonImmutable $recorded_at
  */
@@ -41,6 +43,7 @@ final class TriageModel extends Model
             'symptoms' => 'array',
             'reasons' => 'array',
             'recorded_at' => 'immutable_datetime',
+            'measured_at' => 'immutable_datetime',
         ];
     }
 }

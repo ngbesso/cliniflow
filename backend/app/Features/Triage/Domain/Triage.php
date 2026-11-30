@@ -2,20 +2,20 @@
 
 namespace App\Features\Triage\Domain;
 
+use App\Features\Triage\Domain\Exceptions\TriageAlreadyValidated;
 use DateTimeImmutable;
 
 final readonly class Triage
 {
     /**
-     * @param  list<Symptom>  $symptoms
+     * @param  list<TriageMeasurement>  $history  mesures remplacées, de la plus ancienne à la plus récente
      */
     private function __construct(
         private TriageId $id,
         private string $patientId,
         private int $nurseId,
-        private VitalSigns $vitals,
-        private array $symptoms,
-        private PriorityAssessment $assessment,
+        private TriageMeasurement $current,
+        private array $history,
         private TriageStatus $status,
         private DateTimeImmutable $recordedAt,
     ) {}
@@ -33,34 +33,55 @@ final readonly class Triage
         array $symptoms,
         DateTimeImmutable $now,
     ): self {
-        $symptoms = array_values(array_unique($symptoms, SORT_REGULAR));
-
         return new self(
             $id,
             $patientId,
             $nurseId,
-            $vitals,
-            $symptoms,
-            (new TriagePriorityCalculator)->assess($vitals, $symptoms),
+            TriageMeasurement::take($vitals, $symptoms, $nurseId, $now),
+            [],
             TriageStatus::InProgress,
             $now,
         );
     }
 
     /**
-     * @param  list<Symptom>  $symptoms
+     * @param  list<TriageMeasurement>  $history
      */
     public static function reconstitute(
         TriageId $id,
         string $patientId,
         int $nurseId,
-        VitalSigns $vitals,
-        array $symptoms,
-        PriorityAssessment $assessment,
+        TriageMeasurement $current,
+        array $history,
         TriageStatus $status,
         DateTimeImmutable $recordedAt,
     ): self {
-        return new self($id, $patientId, $nurseId, $vitals, $symptoms, $assessment, $status, $recordedAt);
+        return new self($id, $patientId, $nurseId, $current, $history, $status, $recordedAt);
+    }
+
+    /**
+     * Remplace la mesure par une nouvelle et recalcule la priorité. L'ancienne
+     * mesure est conservée dans l'historique. Impossible une fois validé.
+     *
+     * @param  list<Symptom>  $symptoms
+     *
+     * @throws TriageAlreadyValidated
+     */
+    public function revise(VitalSigns $vitals, array $symptoms, int $nurseId, DateTimeImmutable $now): self
+    {
+        if ($this->status === TriageStatus::Validated) {
+            throw new TriageAlreadyValidated;
+        }
+
+        return new self(
+            $this->id,
+            $this->patientId,
+            $this->nurseId,
+            TriageMeasurement::take($vitals, $symptoms, $nurseId, $now),
+            [...$this->history, $this->current],
+            $this->status,
+            $this->recordedAt,
+        );
     }
 
     public function id(): TriageId
@@ -73,14 +94,28 @@ final readonly class Triage
         return $this->patientId;
     }
 
+    /** Infirmière qui a ouvert le triage. */
     public function nurseId(): int
     {
         return $this->nurseId;
     }
 
+    public function currentMeasurement(): TriageMeasurement
+    {
+        return $this->current;
+    }
+
+    /**
+     * @return list<TriageMeasurement>
+     */
+    public function history(): array
+    {
+        return $this->history;
+    }
+
     public function vitals(): VitalSigns
     {
-        return $this->vitals;
+        return $this->current->vitals;
     }
 
     /**
@@ -88,17 +123,28 @@ final readonly class Triage
      */
     public function symptoms(): array
     {
-        return $this->symptoms;
+        return $this->current->symptoms;
     }
 
     public function assessment(): PriorityAssessment
     {
-        return $this->assessment;
+        return $this->current->assessment;
     }
 
     public function priority(): Priority
     {
-        return $this->assessment->priority;
+        return $this->current->assessment->priority;
+    }
+
+    /** Infirmière qui a pris la mesure actuelle. */
+    public function measuredBy(): int
+    {
+        return $this->current->measuredBy;
+    }
+
+    public function measuredAt(): DateTimeImmutable
+    {
+        return $this->current->measuredAt;
     }
 
     public function status(): TriageStatus
@@ -111,6 +157,7 @@ final readonly class Triage
         return $this->status === TriageStatus::InProgress;
     }
 
+    /** Ouverture du triage. */
     public function recordedAt(): DateTimeImmutable
     {
         return $this->recordedAt;

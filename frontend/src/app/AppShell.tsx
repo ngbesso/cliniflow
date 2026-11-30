@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { LogoutButton } from '../features/auth/components/LogoutButton'
 import { useCurrentUser } from '../features/auth/hooks/useCurrentUser'
+import { useIdleLogout } from '../features/auth/hooks/useIdleLogout'
 import { MainMenu } from '../features/home/components/MainMenu'
 import { Avatar } from '../shared/ui/Avatar'
 import { cn } from '../shared/ui/cn'
@@ -11,6 +12,7 @@ import { Logo } from '../shared/ui/Logo'
 export function AppShell() {
   const { data: user } = useCurrentUser()
   const [menuOpen, setMenuOpen] = useState(false)
+  useIdleLogout()
 
   if (!user) {
     return null

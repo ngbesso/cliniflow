@@ -3,6 +3,7 @@ import {
   FlaskConical,
   ListOrdered,
   ScrollText,
+  Search,
   UserCog,
   UserPlus,
   type LucideIcon,
@@ -20,6 +21,13 @@ export type NavigationItem = {
 // Simple confort d'affichage : le serveur refuse de toute façon (403)
 // ce que le rôle n'a pas le droit de faire.
 export const navigationItems: NavigationItem[] = [
+  {
+    label: 'Rechercher un patient',
+    description: 'Retrouver un dossier par nom ou par NAM.',
+    to: '/patients',
+    ability: 'search-patients',
+    icon: Search,
+  },
   {
     label: 'Enregistrer un patient',
     description: "Ouvrir le dossier d'un patient qui arrive à l'urgence.",

@@ -32,6 +32,8 @@ const triage: Triage = {
   history: [],
   status: 'in_progress',
   recordedAt: '2026-11-30T10:15:00-05:00',
+  validatedBy: null,
+  validatedAt: null,
 }
 
 const normal = {

@@ -5,6 +5,7 @@ use App\Features\Patient\Infrastructure\Http\RegisterPatientController;
 use App\Features\Patient\Infrastructure\Http\SearchPatientsController;
 use App\Features\Triage\Infrastructure\Http\RecordTriageController;
 use App\Features\Triage\Infrastructure\Http\ReviseTriageController;
+use App\Features\Triage\Infrastructure\Http\ValidateTriageController;
 use App\Http\Controllers\Accounts\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\SetPasswordController;
@@ -39,6 +40,10 @@ Route::post('/patients/{patient}/triages', RecordTriageController::class)
     ->can(Ability::PerformTriage);
 
 Route::put('/triages/{triage}', ReviseTriageController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::PerformTriage);
+
+Route::post('/triages/{triage}/validate', ValidateTriageController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::PerformTriage);
 

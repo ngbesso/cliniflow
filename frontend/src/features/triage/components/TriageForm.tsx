@@ -224,14 +224,19 @@ export function TriageForm({
         <Alert
           tone="warning"
           role="alert"
-          title="Un triage est déjà en cours pour ce patient."
+          title={
+            existingTriage.status === 'validated'
+              ? 'Ce patient est déjà trié et attend un médecin.'
+              : 'Un triage est déjà en cours pour ce patient.'
+          }
         >
           <p className="mt-1 flex items-center gap-2">
             Priorité actuelle : <PriorityBadge priority={existingTriage.priority} />{' '}
-            {existingTriage.priorityLabel}. Modifiez ce triage au lieu d’en créer un
-            nouveau.
+            {existingTriage.priorityLabel}.
+            {existingTriage.status === 'in_progress' &&
+              ' Modifiez ce triage au lieu d’en créer un nouveau.'}
           </p>
-          {onReviseExisting && (
+          {onReviseExisting && existingTriage.status === 'in_progress' && (
             <button
               type="button"
               onClick={() => onReviseExisting(existingTriage)}

@@ -17,7 +17,7 @@ final class TriagePresenter
         return new JsonResponse(['data' => $this->triage($triage)], JsonResponse::HTTP_CREATED);
     }
 
-    public function revised(TriageOutput $triage): JsonResponse
+    public function ok(TriageOutput $triage): JsonResponse
     {
         return new JsonResponse(['data' => $this->triage($triage)]);
     }
@@ -73,6 +73,8 @@ final class TriagePresenter
             'history' => $triage->history,
             'status' => $triage->status,
             'recordedAt' => $triage->recordedAt,
+            'validatedBy' => $triage->validatedBy,
+            'validatedAt' => $triage->validatedAt,
         ];
     }
 }

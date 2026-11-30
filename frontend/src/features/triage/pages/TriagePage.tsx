@@ -137,6 +137,7 @@ export function TriagePage() {
             triage={triage}
             patientName={patientName}
             onRevise={() => setTriageToRevise(triage)}
+            onValidated={setTriage}
             onNext={() => {
               setTriage(null)
               setPatient(null)

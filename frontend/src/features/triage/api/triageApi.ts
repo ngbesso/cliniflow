@@ -59,8 +59,10 @@ export const triageSchema = measurementSchema.extend({
   nurseId: z.number(),
   targetMinutes: z.number(),
   history: z.array(measurementSchema),
-  status: z.string(),
+  status: z.enum(['in_progress', 'validated']),
   recordedAt: z.string(),
+  validatedBy: z.number().nullable(),
+  validatedAt: z.string().nullable(),
 })
 
 export type Triage = z.infer<typeof triageSchema>
@@ -183,6 +185,24 @@ export async function reviseTriage(
     }
 
     throw new TriageValidationError(validation.data.message, fieldErrors)
+  }
+
+  throw new HttpError(status, body)
+}
+
+export async function validateTriage(triageId: string): Promise<Triage> {
+  const { status, body } = await request(
+    'POST',
+    `/api/triages/${encodeURIComponent(triageId)}/validate`,
+  )
+
+  if (status === 200) {
+    return z.object({ data: triageSchema }).parse(body).data
+  }
+
+  const refusal = validationResponseSchema.safeParse(body)
+  if (status === 422 && refusal.success) {
+    throw new TriageLockedError(refusal.data.message)
   }
 
   throw new HttpError(status, body)

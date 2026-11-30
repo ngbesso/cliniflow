@@ -1,12 +1,15 @@
-import { Clock, History, PencilLine, RotateCcw } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { CheckCheck, Clock, History, PencilLine, RotateCcw } from 'lucide-react'
+import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
-import type { Triage } from '../api/triageApi'
+import { TriageLockedError, validateTriage, type Triage } from '../api/triageApi'
 import { PriorityBadge } from './PriorityBadge'
 
 type Props = {
   triage: Triage
   patientName: string
   onRevise: () => void
+  onValidated: (triage: Triage) => void
   onNext: () => void
 }
 
@@ -22,7 +25,22 @@ function delayLabel(minutes: number): string {
     : `Prise en charge sous ${minutes} min`
 }
 
-export function TriageResult({ triage, patientName, onRevise, onNext }: Props) {
+export function TriageResult({
+  triage,
+  patientName,
+  onRevise,
+  onValidated,
+  onNext,
+}: Props) {
+  const validation = useMutation({ mutationFn: () => validateTriage(triage.id) })
+  const isValidated = triage.status === 'validated'
+  const validationError =
+    validation.error instanceof TriageLockedError
+      ? validation.error.message
+      : validation.error
+        ? 'La validation a échoué. Réessayez plus tard.'
+        : null
+
   return (
     <div role="status" className="animate-fade-in">
       <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
@@ -80,19 +98,46 @@ export function TriageResult({ triage, patientName, onRevise, onNext }: Props) {
         </div>
       )}
 
+      {isValidated && triage.validatedAt && (
+        <Alert tone="success" role="status" className="mt-4">
+          Triage validé à {time(triage.validatedAt)} : le patient est dans la file
+          d’attente des médecins. Il ne peut plus être modifié.
+        </Alert>
+      )}
+
+      {validationError && (
+        <Alert tone="danger" role="alert" className="mt-4">
+          {validationError}
+        </Alert>
+      )}
+
       <p className="mt-4 text-xs text-slate-400">
         Grille fictive, sans valeur clinique (projet d’apprentissage).
       </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        {triage.status === 'in_progress' && (
-          <Button
-            variant="secondary"
-            icon={<PencilLine aria-hidden="true" className="size-4" />}
-            onClick={onRevise}
-          >
-            Corriger les signes vitaux
-          </Button>
+        {!isValidated && (
+          <>
+            <Button
+              loading={validation.isPending}
+              icon={<CheckCheck aria-hidden="true" className="size-4" />}
+              onClick={() =>
+                validation.mutate(undefined, {
+                  onSuccess: (validated) => onValidated(validated),
+                })
+              }
+            >
+              Valider le triage
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<PencilLine aria-hidden="true" className="size-4" />}
+              onClick={onRevise}
+              disabled={validation.isPending}
+            >
+              Corriger les signes vitaux
+            </Button>
+          </>
         )}
         <Button
           variant="ghost"

@@ -34,7 +34,7 @@ final readonly class RecordTriage
         $vitals = $input->measurement->vitals();
         $symptoms = $input->measurement->symptoms();
 
-        $existing = $this->triages->findInProgressForPatient($input->patientId);
+        $existing = $this->triages->findOpenForPatient($input->patientId);
         if ($existing !== null) {
             throw new TriageAlreadyInProgress($existing);
         }

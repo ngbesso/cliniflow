@@ -6,8 +6,18 @@ use DomainException;
 
 final class TriageAlreadyValidated extends DomainException
 {
-    public function __construct()
+    private function __construct(string $message)
     {
-        parent::__construct('Ce triage est validé : il ne peut plus être modifié.');
+        parent::__construct($message);
+    }
+
+    public static function cannotBeModified(): self
+    {
+        return new self('Ce triage est validé : il ne peut plus être modifié.');
+    }
+
+    public static function cannotBeValidatedTwice(): self
+    {
+        return new self('Ce triage est déjà validé.');
     }
 }

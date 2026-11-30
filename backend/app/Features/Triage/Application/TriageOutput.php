@@ -33,6 +33,8 @@ final readonly class TriageOutput
         public array $history,
         public string $status,
         public string $recordedAt,
+        public ?int $validatedBy,
+        public ?string $validatedAt,
     ) {}
 
     public static function fromTriage(Triage $triage): self
@@ -54,6 +56,8 @@ final readonly class TriageOutput
             history: array_map(fn (TriageMeasurement $m) => self::measurement($m), $triage->history()),
             status: $triage->status()->value,
             recordedAt: $triage->recordedAt()->format(DATE_ATOM),
+            validatedBy: $triage->validatedBy(),
+            validatedAt: $triage->validatedAt()?->format(DATE_ATOM),
         );
     }
 

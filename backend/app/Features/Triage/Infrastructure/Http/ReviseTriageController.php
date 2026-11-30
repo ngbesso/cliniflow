@@ -21,7 +21,7 @@ final readonly class ReviseTriageController
         $nurseId = (int) $request->user()?->getAuthIdentifier();
 
         try {
-            return $this->presenter->revised(
+            return $this->presenter->ok(
                 ($this->reviseTriage)(new ReviseTriageInput($triage, $nurseId, $request->measurement())),
             );
         } catch (TriageNotFound $error) {

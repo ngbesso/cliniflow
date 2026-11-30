@@ -20,14 +20,26 @@ final class EloquentTriageRepository implements TriageRepository
 {
     private const string HISTORY_TABLE = 'triage_measurements';
 
-    public function findInProgressForPatient(string $patientId): ?Triage
+    public function findOpenForPatient(string $patientId): ?Triage
     {
         $model = TriageModel::query()
             ->where('patient_id', $patientId)
-            ->where('status', TriageStatus::InProgress->value)
+            ->whereIn('status', [TriageStatus::InProgress->value, TriageStatus::Validated->value])
             ->first();
 
         return $model === null ? null : $this->toDomain($model);
+    }
+
+    public function findWaiting(): array
+    {
+        return array_values(TriageModel::query()
+            ->where('status', TriageStatus::Validated->value)
+            ->orderBy('priority')
+            ->orderBy('validated_at')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (TriageModel $model) => $this->toDomain($model))
+            ->all());
     }
 
     public function findById(string $triageId): ?Triage
@@ -45,7 +57,7 @@ final class EloquentTriageRepository implements TriageRepository
             // seconde voit le triage de la première.
             DB::table('patients')->where('id', $triage->patientId())->lockForUpdate()->first();
 
-            $existing = $this->findInProgressForPatient($triage->patientId());
+            $existing = $this->findOpenForPatient($triage->patientId());
             if ($existing !== null) {
                 throw new TriageAlreadyInProgress($existing);
             }
@@ -66,6 +78,8 @@ final class EloquentTriageRepository implements TriageRepository
         DB::transaction(function () use ($triage) {
             TriageModel::query()->whereKey($triage->id()->value())->update([
                 'status' => $triage->status()->value,
+                'validated_by' => $triage->validatedBy(),
+                'validated_at' => $triage->validatedAt(),
                 ...$this->measurementColumns($triage->currentMeasurement()),
             ]);
 
@@ -150,6 +164,8 @@ final class EloquentTriageRepository implements TriageRepository
             array_values($history),
             TriageStatus::from($model->status),
             $model->recorded_at->toDateTimeImmutable(),
+            $model->validated_by,
+            $model->validated_at?->toDateTimeImmutable(),
         );
     }
 

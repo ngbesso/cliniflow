@@ -18,6 +18,8 @@ final readonly class Triage
         private array $history,
         private TriageStatus $status,
         private DateTimeImmutable $recordedAt,
+        private ?int $validatedBy = null,
+        private ?DateTimeImmutable $validatedAt = null,
     ) {}
 
     /**
@@ -55,8 +57,10 @@ final readonly class Triage
         array $history,
         TriageStatus $status,
         DateTimeImmutable $recordedAt,
+        ?int $validatedBy = null,
+        ?DateTimeImmutable $validatedAt = null,
     ): self {
-        return new self($id, $patientId, $nurseId, $current, $history, $status, $recordedAt);
+        return new self($id, $patientId, $nurseId, $current, $history, $status, $recordedAt, $validatedBy, $validatedAt);
     }
 
     /**
@@ -70,7 +74,7 @@ final readonly class Triage
     public function revise(VitalSigns $vitals, array $symptoms, int $nurseId, DateTimeImmutable $now): self
     {
         if ($this->status === TriageStatus::Validated) {
-            throw new TriageAlreadyValidated;
+            throw TriageAlreadyValidated::cannotBeModified();
         }
 
         return new self(
@@ -81,6 +85,31 @@ final readonly class Triage
             [...$this->history, $this->current],
             $this->status,
             $this->recordedAt,
+        );
+    }
+
+    /**
+     * Fige le triage : il ne peut plus être modifié et le patient entre dans
+     * la file d'attente des médecins. L'heure et l'infirmière sont conservées.
+     *
+     * @throws TriageAlreadyValidated
+     */
+    public function validate(int $nurseId, DateTimeImmutable $now): self
+    {
+        if ($this->status === TriageStatus::Validated) {
+            throw TriageAlreadyValidated::cannotBeValidatedTwice();
+        }
+
+        return new self(
+            $this->id,
+            $this->patientId,
+            $this->nurseId,
+            $this->current,
+            $this->history,
+            TriageStatus::Validated,
+            $this->recordedAt,
+            $nurseId,
+            $now,
         );
     }
 
@@ -155,6 +184,31 @@ final readonly class Triage
     public function isInProgress(): bool
     {
         return $this->status === TriageStatus::InProgress;
+    }
+
+    /** Validé : le patient attend un médecin dans la file. */
+    public function isWaiting(): bool
+    {
+        return $this->status === TriageStatus::Validated;
+    }
+
+    /**
+     * En cours ou en attente : tant que c'est le cas, le patient ne peut pas
+     * recevoir un second triage.
+     */
+    public function isOpen(): bool
+    {
+        return $this->isInProgress() || $this->isWaiting();
+    }
+
+    public function validatedBy(): ?int
+    {
+        return $this->validatedBy;
+    }
+
+    public function validatedAt(): ?DateTimeImmutable
+    {
+        return $this->validatedAt;
     }
 
     /** Ouverture du triage. */

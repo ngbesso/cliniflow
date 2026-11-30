@@ -45,6 +45,7 @@ info:
     |---|:-:|:-:|:-:|
     | Rechercher un patient | ✓ | ✓ | |
     | Enregistrer un patient | ✓ | ✓ | |
+    | Enregistrer un triage | ✓ | | |
     | Gérer les comptes | | | ✓ |
 servers:
   - url: http://localhost:8080
@@ -56,6 +57,10 @@ tags:
     description: Session, utilisateur courant et mot de passe.
   - name: Patients
     description: Dossiers des patients.
+  - name: Triage
+    description: |
+      Signes vitaux, symptômes et priorité de P1 à P5. La priorité suit la grille fictive
+      de `docs/triage/grille-priorites.md` (sans valeur clinique).
   - name: Comptes
     description: Comptes du personnel (administrateur seulement).
 
@@ -314,6 +319,69 @@ paths:
                   value:
                     message: La date de naissance ne peut pas être dans le futur.
                     errors: { birthDate: [La date de naissance ne peut pas être dans le futur.] }
+
+  /api/patients/{patientId}/triages:
+    post:
+      tags: [Triage]
+      operationId: recordTriage
+      summary: Enregistrer un triage
+      description: |
+        Calcule la priorité à partir des signes vitaux et des symptômes : chaque critère
+        donne une priorité et le patient reçoit la plus urgente. Sans critère anormal,
+        la priorité est P5. Les raisons sont renvoyées pour expliquer le résultat.
+
+        Un patient ne peut avoir qu'un triage en cours. Réservé aux infirmières.
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordTriageRequest' }
+            example:
+              spo2: 88
+              heartRate: 80
+              respiratoryRate: 16
+              systolicBloodPressure: 120
+              temperature: 37.0
+              pain: 0
+              consciousness: alert
+              symptoms: [chest-pain]
+      responses:
+        '201':
+          description: Triage enregistré, avec sa priorité.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Triage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Patient introuvable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Patient introuvable. }
+        '409':
+          description: Un triage est déjà en cours pour ce patient. La réponse le renvoie.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageConflict' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: Champ manquant, valeur hors de la plage acceptée, symptôme ou niveau de conscience inconnu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              example:
+                message: La SpO2 doit être comprise entre 50 et 100 %.
+                errors: { spo2: [La SpO2 doit être comprise entre 50 et 100 %.] }
 
   /api/accounts:
     get:
@@ -587,6 +655,67 @@ components:
       properties:
         message: { type: string, examples: [Un dossier existe déjà pour ce NAM.] }
         existingPatient: { $ref: '#/components/schemas/Patient' }
+
+    Consciousness:
+      type: string
+      enum: [alert, voice, pain, unresponsive]
+      description: Échelle AVPU, de « alerte » à « ne réagit pas ».
+
+    Symptom:
+      type: string
+      enum: [chest-pain, respiratory-distress, stroke-signs, severe-bleeding, open-fracture, poisoning]
+
+    VitalSigns:
+      type: object
+      required: [spo2, heartRate, respiratoryRate, systolicBloodPressure, temperature, pain, consciousness]
+      properties:
+        spo2: { type: integer, minimum: 50, maximum: 100, description: 'SpO2 en %.' }
+        heartRate: { type: integer, minimum: 20, maximum: 250, description: Fréquence cardiaque par minute. }
+        respiratoryRate: { type: integer, minimum: 4, maximum: 60, description: Fréquence respiratoire par minute. }
+        systolicBloodPressure: { type: integer, minimum: 40, maximum: 280, description: Tension systolique en mmHg. }
+        temperature: { type: number, minimum: 30, maximum: 43, description: 'Température en °C, une décimale.' }
+        pain: { type: integer, minimum: 0, maximum: 10, description: Douleur de 0 à 10. }
+        consciousness: { $ref: '#/components/schemas/Consciousness' }
+
+    RecordTriageRequest:
+      allOf:
+        - $ref: '#/components/schemas/VitalSigns'
+        - type: object
+          required: [symptoms]
+          properties:
+            symptoms:
+              type: array
+              description: Symptômes cochés (liste vide si aucun).
+              items: { $ref: '#/components/schemas/Symptom' }
+
+    Triage:
+      type: object
+      required: [id, patientId, nurseId, priority, priorityLabel, targetMinutes, reasons, vitals, symptoms, status, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        nurseId: { type: integer, description: Infirmière qui a fait le triage. }
+        priority: { type: integer, minimum: 1, maximum: 5, description: '1 = P1 (immédiat) … 5 = P5 (non urgent).' }
+        priorityLabel: { type: string, examples: [Réanimation] }
+        targetMinutes: { type: integer, description: Délai cible avant la prise en charge., examples: [0] }
+        reasons:
+          type: array
+          description: Critères anormaux, du plus urgent au moins urgent. Vide si tout est normal.
+          items: { type: string }
+          examples: [[Douleur thoracique → P1, SpO2 88 % → P1]]
+        vitals: { $ref: '#/components/schemas/VitalSigns' }
+        symptoms:
+          type: array
+          items: { $ref: '#/components/schemas/Symptom' }
+        status: { type: string, enum: [in_progress, validated] }
+        recordedAt: { type: string, format: date-time }
+
+    TriageConflict:
+      type: object
+      required: [message, existingTriage]
+      properties:
+        message: { type: string, examples: [Un triage est déjà en cours pour ce patient.] }
+        existingTriage: { $ref: '#/components/schemas/Triage' }
 
     CreateAccountRequest:
       type: object

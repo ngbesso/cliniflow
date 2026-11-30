@@ -46,7 +46,7 @@ export const navigationItems: NavigationItem[] = [
     label: "File d'attente",
     description: 'Voir les patients à prendre en charge, par priorité.',
     to: '/file-attente',
-    ability: 'take-charge-of-patient',
+    ability: 'view-queue',
     icon: ListOrdered,
   },
   {

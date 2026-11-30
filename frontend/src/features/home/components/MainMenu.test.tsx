@@ -28,7 +28,12 @@ describe('MainMenu', () => {
   })
 
   it('shows a doctor the queue and lab results but not triage', () => {
-    renderMenu(['register-patient', 'take-charge-of-patient', 'view-lab-results'])
+    renderMenu([
+      'register-patient',
+      'view-queue',
+      'take-charge-of-patient',
+      'view-lab-results',
+    ])
 
     expect(menuLabels()).toEqual([
       'Enregistrer un patient',

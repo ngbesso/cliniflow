@@ -6,6 +6,7 @@ use App\Features\Patient\Infrastructure\Http\SearchPatientsController;
 use App\Features\Triage\Infrastructure\Http\RecordTriageController;
 use App\Features\Triage\Infrastructure\Http\ReviseTriageController;
 use App\Features\Triage\Infrastructure\Http\ValidateTriageController;
+use App\Features\Triage\Infrastructure\Http\WaitingQueueController;
 use App\Http\Controllers\Accounts\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\SetPasswordController;
@@ -46,6 +47,10 @@ Route::put('/triages/{triage}', ReviseTriageController::class)
 Route::post('/triages/{triage}/validate', ValidateTriageController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::PerformTriage);
+
+Route::get('/queue', WaitingQueueController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::ViewQueue);
 
 Route::middleware('auth:sanctum')->prefix('accounts')->group(function () {
     Route::get('/', [AccountController::class, 'index'])->can(Ability::ManageAccounts);

@@ -1074,6 +1074,34 @@
           ]
         },
         {
+          "name": "File d'attente interdite à l'infirmière",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/queue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "queue"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Se déconnecter",
           "request": {
             "method": "POST",
@@ -1124,6 +1152,132 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Non authentifié (401)', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "File d'attente — médecin",
+      "description": "Le médecin voit le patient validé par l'infirmière dans la file.",
+      "item": [
+        {
+          "name": "Se connecter (médecin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{doctorEmail}}\",\n  \"password\": \"{{doctorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session ouverte (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Rôle médecin avec le droit view-queue', () => {",
+                  "    const user = pm.response.json().data;",
+                  "    pm.expect(user.role).to.eql('doctor');",
+                  "    pm.expect(user.abilities).to.include('view-queue');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voir la file d'attente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/queue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "queue"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('File renvoyée (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('Le patient trié est dans la file', () => {",
+                  "    const entry = body.data.find((e) => e.patient.id === pm.environment.get('patientId'));",
+                  "    pm.expect(entry, 'patient dans la file').to.exist;",
+                  "    pm.expect(entry.triageId).to.eql(pm.environment.get('triageId'));",
+                  "    pm.expect(entry.patient.age).to.be.a('number');",
+                  "    pm.expect(entry.waitingMinutes).to.be.at.least(0);",
+                  "});",
+                  "pm.test('Triée par priorité, puis heure de validation', () => {",
+                  "    for (let i = 1; i < body.data.length; i++) {",
+                  "        const [a, b] = [body.data[i - 1], body.data[i]];",
+                  "        pm.expect(a.priority <= b.priority).to.be.true;",
+                  "        if (a.priority === b.priority) pm.expect(a.validatedAt <= b.validatedAt).to.be.true;",
+                  "    }",
+                  "    pm.expect(body.meta.count).to.eql(body.data.length);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Se déconnecter (médecin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Session fermée (204)', () => pm.response.to.have.status(204));"
                 ]
               }
             }

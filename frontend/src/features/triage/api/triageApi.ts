@@ -1,0 +1,126 @@
+import { z } from 'zod'
+import { HttpError, request } from '../../../shared/api/httpClient'
+
+export const symptomOptions = [
+  { value: 'chest-pain', label: 'Douleur thoracique' },
+  { value: 'respiratory-distress', label: 'Détresse respiratoire' },
+  { value: 'stroke-signs', label: 'Signes d’AVC (visage, bras, parole)' },
+  { value: 'severe-bleeding', label: 'Hémorragie abondante' },
+  { value: 'open-fracture', label: 'Fracture ouverte' },
+  { value: 'poisoning', label: 'Intoxication ou ingestion d’un produit' },
+] as const
+
+export const consciousnessOptions = [
+  { value: 'alert', label: 'Alerte' },
+  { value: 'voice', label: 'Réagit à la voix' },
+  { value: 'pain', label: 'Réagit à la douleur' },
+  { value: 'unresponsive', label: 'Ne réagit pas' },
+] as const
+
+export type Symptom = (typeof symptomOptions)[number]['value']
+export type Consciousness = (typeof consciousnessOptions)[number]['value']
+
+export const triageSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  nurseId: z.number(),
+  priority: z.number().int().min(1).max(5),
+  priorityLabel: z.string(),
+  targetMinutes: z.number(),
+  reasons: z.array(z.string()),
+  vitals: z.object({
+    spo2: z.number(),
+    heartRate: z.number(),
+    respiratoryRate: z.number(),
+    systolicBloodPressure: z.number(),
+    temperature: z.number(),
+    pain: z.number(),
+    consciousness: z.string(),
+  }),
+  symptoms: z.array(z.string()),
+  status: z.string(),
+  recordedAt: z.string(),
+})
+
+export type Triage = z.infer<typeof triageSchema>
+
+export type RecordTriageValues = {
+  spo2: number
+  heartRate: number
+  respiratoryRate: number
+  systolicBloodPressure: number
+  temperature: number
+  pain: number
+  consciousness: Consciousness
+  symptoms: Symptom[]
+}
+
+export type TriageField = keyof RecordTriageValues
+
+export type RecordTriageResult =
+  | { kind: 'created'; triage: Triage }
+  | { kind: 'alreadyInProgress'; existingTriage: Triage }
+
+const validationResponseSchema = z.object({
+  message: z.string(),
+  errors: z.record(z.string(), z.array(z.string())).optional(),
+})
+
+export class TriageValidationError extends Error {
+  readonly fieldErrors: Partial<Record<TriageField, string>>
+
+  constructor(message: string, fieldErrors: Partial<Record<TriageField, string>>) {
+    super(message)
+    this.name = 'TriageValidationError'
+    this.fieldErrors = fieldErrors
+  }
+}
+
+const fields: TriageField[] = [
+  'spo2',
+  'heartRate',
+  'respiratoryRate',
+  'systolicBloodPressure',
+  'temperature',
+  'pain',
+  'consciousness',
+  'symptoms',
+]
+
+export async function recordTriage(
+  patientId: string,
+  values: RecordTriageValues,
+): Promise<RecordTriageResult> {
+  const { status, body } = await request(
+    'POST',
+    `/api/patients/${encodeURIComponent(patientId)}/triages`,
+    values,
+  )
+
+  if (status === 201) {
+    return { kind: 'created', triage: z.object({ data: triageSchema }).parse(body).data }
+  }
+
+  if (status === 409) {
+    return {
+      kind: 'alreadyInProgress',
+      existingTriage: z.object({ existingTriage: triageSchema }).parse(body)
+        .existingTriage,
+    }
+  }
+
+  const validation = validationResponseSchema.safeParse(body)
+  if (status === 422 && validation.success) {
+    const fieldErrors: Partial<Record<TriageField, string>> = {}
+    for (const field of fields) {
+      const message = validation.data.errors?.[field]?.[0]
+      if (message) {
+        fieldErrors[field] = message
+      }
+    }
+
+    throw new TriageValidationError(validation.data.message, fieldErrors)
+  }
+
+  throw new HttpError(status, body)
+}

@@ -573,6 +573,210 @@
       ]
     },
     {
+      "name": "Triage",
+      "description": "Enregistrement d'un triage par l'infirmière, sur le patient créé dans le dossier Patients. Grille fictive : docs/triage/grille-priorites.md.",
+      "item": [
+        {
+          "name": "SpO2 120 → refusée, rien n'est enregistré",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 120,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Erreur sur le champ spo2', () => {",
+                  "    pm.expect(pm.response.json().errors.spo2[0]).to.eql('La SpO2 doit être comprise entre 50 et 100 %.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enregistrer un triage (SpO2 88 % → P1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 88,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Triage enregistré (201)', () => pm.response.to.have.status(201));",
+                  "",
+                  "const triage = pm.response.json().data;",
+                  "pm.test('Priorité P1 et sa raison', () => {",
+                  "    pm.expect(triage.priority).to.eql(1);",
+                  "    pm.expect(triage.priorityLabel).to.eql('Réanimation');",
+                  "    pm.expect(triage.reasons).to.eql(['SpO2 88 % → P1']);",
+                  "});",
+                  "pm.test('Triage en cours, rattaché au patient', () => {",
+                  "    pm.expect(triage.status).to.eql('in_progress');",
+                  "    pm.expect(triage.patientId).to.eql(pm.environment.get('patientId'));",
+                  "    pm.expect(triage.nurseId).to.eql(pm.environment.get('nurseId'));",
+                  "});",
+                  "pm.environment.set('triageId', triage.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Triage déjà en cours → refusé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": [\n    \"chest-pain\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conflit (409)', () => pm.response.to.have.status(409));",
+                  "pm.test('Le triage en cours est renvoyé', () => {",
+                  "    pm.expect(pm.response.json().existingTriage.id).to.eql(pm.environment.get('triageId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patient inconnu → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/00000000-0000-4000-8000-000000000000/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "00000000-0000-4000-8000-000000000000",
+                "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Introuvable (404)', () => pm.response.to.have.status(404));",
+                  "pm.test('Message sans détail technique', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Patient introuvable.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Droits et fin de session",
       "description": "L'infirmière n'a pas accès aux comptes, puis se déconnecte.",
       "item": [
@@ -769,6 +973,50 @@
                   "key": "q",
                   "value": "tremblay"
                 }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Triage interdit à l'administrateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
               ]
             }
           },

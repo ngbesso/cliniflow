@@ -2,7 +2,7 @@
 
 namespace Tests\Doubles;
 
-use App\Features\Patient\Application\Ports\Clock;
+use App\Features\Shared\Application\Clock;
 use DateTimeImmutable;
 
 final readonly class FixedClock implements Clock

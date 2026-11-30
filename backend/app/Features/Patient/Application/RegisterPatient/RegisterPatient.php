@@ -3,13 +3,13 @@
 namespace App\Features\Patient\Application\RegisterPatient;
 
 use App\Features\Patient\Application\Exceptions\PatientAlreadyRegistered;
-use App\Features\Patient\Application\Ports\Clock;
 use App\Features\Patient\Application\Ports\PatientRepository;
 use App\Features\Patient\Domain\Exceptions\InvalidBirthDate;
 use App\Features\Patient\Domain\Exceptions\PatientValidationError;
 use App\Features\Patient\Domain\Nam;
 use App\Features\Patient\Domain\Patient;
 use App\Features\Patient\Domain\PatientId;
+use App\Features\Shared\Application\Clock;
 use DateTimeImmutable;
 
 final readonly class RegisterPatient

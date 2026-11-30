@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Features\Triage\Infrastructure\Http;
+
+use App\Features\Triage\Application\Exceptions\PatientNotFound;
+use App\Features\Triage\Application\Exceptions\TriageAlreadyInProgress;
+use App\Features\Triage\Application\TriageOutput;
+use App\Features\Triage\Domain\Exceptions\InvalidVitalSign;
+use Illuminate\Http\JsonResponse;
+
+final class TriagePresenter
+{
+    public function created(TriageOutput $triage): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->triage($triage)], JsonResponse::HTTP_CREATED);
+    }
+
+    public function invalid(InvalidVitalSign $error): JsonResponse
+    {
+        return new JsonResponse([
+            'message' => $error->getMessage(),
+            'errors' => [$error->field() => [$error->getMessage()]],
+        ], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function alreadyInProgress(TriageAlreadyInProgress $conflict): JsonResponse
+    {
+        return new JsonResponse([
+            'message' => $conflict->getMessage(),
+            'existingTriage' => $this->triage(TriageOutput::fromTriage($conflict->existing)),
+        ], JsonResponse::HTTP_CONFLICT);
+    }
+
+    public function patientNotFound(PatientNotFound $error): JsonResponse
+    {
+        return new JsonResponse(['message' => $error->getMessage()], JsonResponse::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function triage(TriageOutput $triage): array
+    {
+        return [
+            'id' => $triage->id,
+            'patientId' => $triage->patientId,
+            'nurseId' => $triage->nurseId,
+            'priority' => $triage->priority,
+            'priorityLabel' => $triage->priorityLabel,
+            'targetMinutes' => $triage->targetMinutes,
+            'reasons' => $triage->reasons,
+            'vitals' => $triage->vitals,
+            'symptoms' => $triage->symptoms,
+            'status' => $triage->status,
+            'recordedAt' => $triage->recordedAt,
+        ];
+    }
+}

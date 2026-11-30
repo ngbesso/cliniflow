@@ -828,6 +828,171 @@
           ]
         },
         {
+          "name": "Valider le triage",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}",
+                "validate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Triage validé (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const triage = pm.response.json().data;",
+                  "pm.test('Statut, heure et infirmière de validation', () => {",
+                  "    pm.expect(triage.status).to.eql('validated');",
+                  "    pm.expect(triage.validatedBy).to.eql(pm.environment.get('nurseId'));",
+                  "    pm.expect(triage.validatedAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corriger un triage validé → refusé",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 9,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Message explicite', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Ce triage est validé : il ne peut plus être modifié.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Valider deux fois → refusé",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}",
+                "validate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Message explicite', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Ce triage est déjà validé.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nouveau triage pour un patient en attente → refusé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spo2\": 98,\n  \"heartRate\": 80,\n  \"respiratoryRate\": 16,\n  \"systolicBloodPressure\": 120,\n  \"temperature\": 37.0,\n  \"pain\": 0,\n  \"consciousness\": \"alert\",\n  \"symptoms\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conflit (409)', () => pm.response.to.have.status(409));",
+                  "pm.test('Le patient attend déjà un médecin', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.message).to.eql('Ce patient est déjà trié et attend un médecin.');",
+                  "    pm.expect(body.existingTriage.status).to.eql('validated');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Patient inconnu → 404",
           "request": {
             "method": "POST",
@@ -1160,6 +1325,36 @@
                 "api",
                 "triages",
                 "{{triageId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation de triage interdite à l'administrateur",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}",
+                "validate"
               ]
             }
           },

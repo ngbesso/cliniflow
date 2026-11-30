@@ -45,7 +45,7 @@ info:
     |---|:-:|:-:|:-:|
     | Rechercher un patient | ✓ | ✓ | |
     | Enregistrer un patient | ✓ | ✓ | |
-    | Enregistrer ou corriger un triage | ✓ | | |
+    | Enregistrer, corriger ou valider un triage | ✓ | | |
     | Gérer les comptes | | | ✓ |
 servers:
   - url: http://localhost:8080
@@ -369,7 +369,9 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { message: Patient introuvable. }
         '409':
-          description: Un triage est déjà en cours pour ce patient. La réponse le renvoie.
+          description: |
+            Le patient a déjà un triage ouvert : en cours (`status: in_progress`), ou validé
+            et en attente d'un médecin (`status: validated`). La réponse le renvoie.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TriageConflict' }
@@ -448,6 +450,46 @@ paths:
                   value:
                     message: La SpO2 doit être comprise entre 50 et 100 %.
                     errors: { spo2: [La SpO2 doit être comprise entre 50 et 100 %.] }
+
+  /api/triages/{triageId}/validate:
+    post:
+      tags: [Triage]
+      operationId: validateTriage
+      summary: Valider un triage
+      description: |
+        Fige le triage : il ne peut plus être modifié, et le patient entre dans la file
+        d'attente des médecins (triée par priorité, puis par heure de validation). L'heure
+        de validation et l'infirmière sont enregistrées. Réservé aux infirmières.
+      parameters:
+        - name: triageId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Triage validé.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Triage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Triage introuvable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Triage introuvable. }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: Le triage est déjà validé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Ce triage est déjà validé. }
 
   /api/accounts:
     get:
@@ -778,7 +820,7 @@ components:
         - $ref: '#/components/schemas/TriageMeasurement'
         - type: object
           description: La mesure actuelle, plus les informations du triage.
-          required: [id, patientId, nurseId, targetMinutes, history, status, recordedAt]
+          required: [id, patientId, nurseId, targetMinutes, history, status, recordedAt, validatedBy, validatedAt]
           properties:
             id: { type: string, format: uuid }
             patientId: { type: string, format: uuid }
@@ -790,6 +832,13 @@ components:
               items: { $ref: '#/components/schemas/TriageMeasurement' }
             status: { type: string, enum: [in_progress, validated] }
             recordedAt: { type: string, format: date-time, description: Ouverture du triage. }
+            validatedBy:
+              type: [integer, 'null']
+              description: Infirmière qui a validé le triage (null tant qu'il est en cours).
+            validatedAt:
+              type: [string, 'null']
+              format: date-time
+              description: Heure de validation (null tant que le triage est en cours).
 
     TriageConflict:
       type: object

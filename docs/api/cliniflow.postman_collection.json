@@ -242,7 +242,7 @@
     },
     {
       "name": "Patients",
-      "description": "Enregistrement d'un patient (infirmière ou médecin). Suppose la session infirmière ouverte.",
+      "description": "Enregistrement et recherche (infirmière ou médecin). Suppose la session infirmière ouverte.",
       "item": [
         {
           "name": "Enregistrer un patient",
@@ -442,6 +442,133 @@
               }
             }
           ]
+        },
+        {
+          "name": "Rechercher par nom",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?q=tremblay jul",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "tremblay jul"
+                }
+              ]
+            },
+            "description": "Chaque mot doit apparaître dans le nom ou le prénom, sans tenir compte des accents ni de la casse."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Résultats renvoyés (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('Au plus 20 résultats, sans NAM', () => {",
+                  "    pm.expect(body.data.length).to.be.at.most(20);",
+                  "    body.data.forEach((patient) => pm.expect(patient).to.not.have.property('nam'));",
+                  "});",
+                  "pm.test('Chaque résultat contient les mots cherchés', () => {",
+                  "    body.data.forEach((patient) => {",
+                  "        const name = `${patient.lastName} ${patient.firstName}`.toLowerCase();",
+                  "        pm.expect(name).to.include('tremblay');",
+                  "        pm.expect(name).to.include('jul');",
+                  "    });",
+                  "});",
+                  "pm.test('Pas une correspondance exacte', () => pm.expect(body.meta.exactMatch).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechercher par NAM complet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?q={{nam}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{nam}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Résultats renvoyés (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('Le patient est retrouvé directement', () => {",
+                  "    pm.expect(body.meta.exactMatch).to.be.true;",
+                  "    pm.expect(body.data).to.have.lengthOf(1);",
+                  "    pm.expect(body.data[0].id).to.eql(pm.environment.get('patientId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recherche trop courte → refusée",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?q=j",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "j"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusée (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Erreur sur le champ q', () => {",
+                  "    pm.expect(pm.response.json().errors.q[0]).to.eql('Saisissez au moins 2 caractères.');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -618,6 +745,40 @@
                   "        pm.expect(account).to.not.have.property('password');",
                   "    });",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recherche de patients interdite à l'administrateur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?q=tremblay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "tremblay"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
                 ]
               }
             }

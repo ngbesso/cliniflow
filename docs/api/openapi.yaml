@@ -43,6 +43,7 @@ info:
 
     | Fonction | Infirmière | Médecin | Administrateur |
     |---|:-:|:-:|:-:|
+    | Rechercher un patient | ✓ | ✓ | |
     | Enregistrer un patient | ✓ | ✓ | |
     | Gérer les comptes | | | ✓ |
 servers:
@@ -215,6 +216,51 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/patients:
+    get:
+      tags: [Patients]
+      operationId: searchPatients
+      summary: Rechercher un patient
+      description: |
+        Recherche par nom et prénom, sans tenir compte des accents ni de la casse : chaque
+        mot saisi doit apparaître dans le nom ou le prénom. Renvoie les 20 premiers
+        résultats, triés par nom. Réservé aux infirmières et aux médecins.
+
+        Si `q` est un NAM complet (4 lettres et 8 chiffres, espaces ignorés), le dossier
+        correspondant est renvoyé seul, avec `meta.exactMatch` à `true`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Nom, prénom ou NAM complet. Au moins 2 caractères.
+          schema: { type: string, minLength: 2 }
+          examples:
+            nom: { summary: Recherche par nom, value: tremblay jul }
+            nam: { summary: NAM complet, value: TREJ 8512 0112 }
+      responses:
+        '200':
+          description: Résultats, éventuellement vides.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientSearchResult' }
+              example:
+                data:
+                  - id: 6f1c2a4e-8b1d-4c3e-9f20-1a2b3c4d5e6f
+                    lastName: Tremblay
+                    firstName: Julie
+                    birthDate: '1985-12-01'
+                meta: { exactMatch: false }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: Recherche trop courte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              example:
+                message: Saisissez au moins 2 caractères.
+                errors: { q: [Saisissez au moins 2 caractères.] }
     post:
       tags: [Patients]
       operationId: registerPatient
@@ -450,6 +496,7 @@ components:
       type: string
       enum:
         - register-patient
+        - search-patients
         - perform-triage
         - take-charge-of-patient
         - view-lab-results
@@ -517,6 +564,22 @@ components:
         lastName: { type: string, examples: [Tremblay] }
         firstName: { type: string, examples: [Julie] }
         birthDate: { type: string, format: date, examples: ['1985-12-01'] }
+
+    PatientSearchResult:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Patient' }
+        meta:
+          type: object
+          required: [exactMatch]
+          properties:
+            exactMatch:
+              type: boolean
+              description: Vrai quand `q` était un NAM complet et connu.
 
     PatientConflict:
       type: object

@@ -4,7 +4,9 @@ namespace App\Features\Triage\Infrastructure;
 
 use App\Features\Triage\Application\Ports\PatientDirectory;
 use App\Features\Triage\Application\Ports\TriageRepository;
+use App\Features\Triage\Application\Ports\WaitingQueue;
 use App\Features\Triage\Infrastructure\Persistence\DatabasePatientDirectory;
+use App\Features\Triage\Infrastructure\Persistence\DatabaseWaitingQueue;
 use App\Features\Triage\Infrastructure\Persistence\EloquentTriageRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,5 +19,6 @@ final class TriageServiceProvider extends ServiceProvider
     {
         $this->app->bind(TriageRepository::class, EloquentTriageRepository::class);
         $this->app->bind(PatientDirectory::class, DatabasePatientDirectory::class);
+        $this->app->bind(WaitingQueue::class, DatabaseWaitingQueue::class);
     }
 }

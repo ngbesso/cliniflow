@@ -7,6 +7,7 @@ enum Ability: string
     case RegisterPatient = 'register-patient';
     case SearchPatients = 'search-patients';
     case PerformTriage = 'perform-triage';
+    case ViewQueue = 'view-queue';
     case TakeChargeOfPatient = 'take-charge-of-patient';
     case ViewLabResults = 'view-lab-results';
     case ManageAccounts = 'manage-accounts';

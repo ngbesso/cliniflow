@@ -6,6 +6,7 @@ import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage'
 import { HomePage } from '../features/home/pages/HomePage'
 import { RegisterPatientPage } from '../features/patients/pages/RegisterPatientPage'
 import { SearchPatientsPage } from '../features/patients/pages/SearchPatientsPage'
+import { TriagePage } from '../features/triage/pages/TriagePage'
 import { AppShell } from './AppShell'
 
 export function App() {
@@ -23,6 +24,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/patients" element={<SearchPatientsPage />} />
         <Route path="/patients/nouveau" element={<RegisterPatientPage />} />
+        <Route path="/triage" element={<TriagePage />} />
         <Route path="/comptes" element={<AccountsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

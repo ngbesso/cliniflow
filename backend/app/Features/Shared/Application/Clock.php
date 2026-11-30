@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Features\Patient\Application\Ports;
+namespace App\Features\Shared\Application;
 
 use DateTimeImmutable;
 

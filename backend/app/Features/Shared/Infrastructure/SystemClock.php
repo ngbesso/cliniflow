@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Features\Patient\Infrastructure;
+namespace App\Features\Shared\Infrastructure;
 
-use App\Features\Patient\Application\Ports\Clock;
+use App\Features\Shared\Application\Clock;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
 

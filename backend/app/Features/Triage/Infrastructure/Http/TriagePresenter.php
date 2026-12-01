@@ -7,7 +7,9 @@ use App\Features\Triage\Application\Exceptions\TriageAlreadyInProgress;
 use App\Features\Triage\Application\Exceptions\TriageNotFound;
 use App\Features\Triage\Application\TriageOutput;
 use App\Features\Triage\Domain\Exceptions\InvalidVitalSign;
+use App\Features\Triage\Domain\Exceptions\PatientAlreadyTakenInCharge;
 use App\Features\Triage\Domain\Exceptions\TriageAlreadyValidated;
+use App\Features\Triage\Domain\Exceptions\TriageNotValidated;
 use Illuminate\Http\JsonResponse;
 
 final class TriagePresenter
@@ -25,6 +27,16 @@ final class TriagePresenter
     public function alreadyValidated(TriageAlreadyValidated $error): JsonResponse
     {
         return new JsonResponse(['message' => $error->getMessage()], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function notValidated(TriageNotValidated $error): JsonResponse
+    {
+        return new JsonResponse(['message' => $error->getMessage()], JsonResponse::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function alreadyTakenInCharge(PatientAlreadyTakenInCharge $conflict): JsonResponse
+    {
+        return new JsonResponse(['message' => $conflict->getMessage()], JsonResponse::HTTP_CONFLICT);
     }
 
     public function triageNotFound(TriageNotFound $error): JsonResponse
@@ -75,6 +87,8 @@ final class TriagePresenter
             'recordedAt' => $triage->recordedAt,
             'validatedBy' => $triage->validatedBy,
             'validatedAt' => $triage->validatedAt,
+            'takenInChargeBy' => $triage->takenInChargeBy,
+            'takenInChargeAt' => $triage->takenInChargeAt,
         ];
     }
 }

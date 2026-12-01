@@ -4,6 +4,7 @@ import {
   ListOrdered,
   ScrollText,
   Search,
+  Stethoscope,
   UserCog,
   UserPlus,
   type LucideIcon,
@@ -48,6 +49,13 @@ export const navigationItems: NavigationItem[] = [
     to: '/file-attente',
     ability: 'view-queue',
     icon: ListOrdered,
+  },
+  {
+    label: 'Mes patients',
+    description: 'Retrouver les patients que vous avez pris en charge.',
+    to: '/mes-patients',
+    ability: 'take-charge-of-patient',
+    icon: Stethoscope,
   },
   {
     label: 'Résultats de laboratoire',

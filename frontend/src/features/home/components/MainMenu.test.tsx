@@ -38,6 +38,7 @@ describe('MainMenu', () => {
     expect(menuLabels()).toEqual([
       'Enregistrer un patient',
       "File d'attente",
+      'Mes patients',
       'Résultats de laboratoire',
     ])
   })

@@ -1,10 +1,22 @@
-import { Clock, ListOrdered, LoaderCircle, RefreshCw, Users } from 'lucide-react'
+import {
+  Clock,
+  ListOrdered,
+  LoaderCircle,
+  RefreshCw,
+  Stethoscope,
+  Users,
+} from 'lucide-react'
+import { Link } from 'react-router'
+import { formatTime } from '../../../shared/formatTime'
 import { Alert } from '../../../shared/ui/Alert'
 import { Avatar } from '../../../shared/ui/Avatar'
+import { Button } from '../../../shared/ui/Button'
 import { Card } from '../../../shared/ui/Card'
 import { cn } from '../../../shared/ui/cn'
+import { useCurrentUser } from '../../auth/hooks/useCurrentUser'
 import { PriorityBadge } from '../../triage/components/PriorityBadge'
-import type { WaitingPatient } from '../api/queueApi'
+import { AlreadyTakenInChargeError, type WaitingPatient } from '../api/queueApi'
+import { useTakeCharge } from '../hooks/useTakeCharge'
 import { useWaitingQueue } from '../hooks/useWaitingQueue'
 
 function waitingLabel(minutes: number): string {
@@ -18,13 +30,23 @@ function waitingLabel(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`
 }
 
-function time(iso: string): string {
-  return new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit' }).format(
-    new Date(iso),
-  )
+type QueueRowProps = {
+  entry: WaitingPatient
+  rank: number
+  canTakeCharge: boolean
+  isTaking: boolean
+  disabled: boolean
+  onTakeCharge: () => void
 }
 
-function QueueRow({ entry, rank }: { entry: WaitingPatient; rank: number }) {
+function QueueRow({
+  entry,
+  rank,
+  canTakeCharge,
+  isTaking,
+  disabled,
+  onTakeCharge,
+}: QueueRowProps) {
   const overdue = entry.waitingMinutes > entry.targetMinutes
   const name = `${entry.patient.firstName} ${entry.patient.lastName}`
 
@@ -55,16 +77,33 @@ function QueueRow({ entry, rank }: { entry: WaitingPatient; rank: number }) {
           </span>
         </p>
         <p className="text-xs text-slate-400">
-          Validé à {time(entry.validatedAt)}
+          Validé à {formatTime(entry.validatedAt)}
           {overdue && ' · délai cible dépassé'}
         </p>
       </div>
+      {canTakeCharge && (
+        <Button
+          className="w-full px-3 py-1.5 sm:w-auto"
+          loading={isTaking}
+          disabled={disabled}
+          icon={<Stethoscope aria-hidden="true" className="size-4" />}
+          onClick={onTakeCharge}
+          aria-label={`Prendre en charge ${name}`}
+        >
+          Prendre en charge
+        </Button>
+      )}
     </li>
   )
 }
 
 export function QueuePage() {
   const { data, isPending, isError, isFetching, dataUpdatedAt } = useWaitingQueue()
+  const { data: user } = useCurrentUser()
+  const taking = useTakeCharge()
+  const canTakeCharge = user?.abilities.includes('take-charge-of-patient') ?? false
+  const target = taking.variables?.patient
+  const targetName = target ? `${target.firstName} ${target.lastName}` : ''
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 animate-fade-in">
@@ -89,10 +128,31 @@ export function QueuePage() {
               className={cn('size-3.5', isFetching && 'animate-spin text-brand-600')}
             />
             Mise à jour automatique toutes les 30 s ·{' '}
-            {time(new Date(dataUpdatedAt).toISOString())}
+            {formatTime(new Date(dataUpdatedAt).toISOString())}
           </p>
         )}
       </div>
+
+      {taking.isSuccess && (
+        <Alert tone="success" role="status">
+          {targetName} fait maintenant partie de vos patients.{' '}
+          <Link to="/mes-patients" className="font-semibold underline">
+            Voir mes patients
+          </Link>
+        </Alert>
+      )}
+
+      {taking.error instanceof AlreadyTakenInChargeError && (
+        <Alert tone="warning" role="alert" title={targetName}>
+          {taking.error.message} La file a été mise à jour.
+        </Alert>
+      )}
+
+      {taking.error && !(taking.error instanceof AlreadyTakenInChargeError) && (
+        <Alert tone="danger" role="alert">
+          La prise en charge de {targetName} a échoué. Réessayez.
+        </Alert>
+      )}
 
       <Card className="p-6">
         {isPending && (
@@ -135,7 +195,17 @@ export function QueuePage() {
               className="mt-2 divide-y divide-slate-100"
             >
               {data.map((entry, index) => (
-                <QueueRow key={entry.triageId} entry={entry} rank={index + 1} />
+                <QueueRow
+                  key={entry.triageId}
+                  entry={entry}
+                  rank={index + 1}
+                  canTakeCharge={canTakeCharge}
+                  isTaking={
+                    taking.isPending && taking.variables.triageId === entry.triageId
+                  }
+                  disabled={taking.isPending}
+                  onTakeCharge={() => taking.mutate(entry)}
+                />
               ))}
             </ol>
           </>

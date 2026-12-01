@@ -1102,6 +1102,36 @@
           ]
         },
         {
+          "name": "Prise en charge interdite à l'infirmière",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}/take-charge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}",
+                "take-charge"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Se déconnecter",
           "request": {
             "method": "POST",
@@ -1161,7 +1191,7 @@
     },
     {
       "name": "File d'attente — médecin",
-      "description": "Le médecin voit le patient validé par l'infirmière dans la file.",
+      "description": "Le médecin voit dans la file le patient validé par l'infirmière, puis le prend en charge.",
       "item": [
         {
           "name": "Se connecter (médecin)",
@@ -1249,6 +1279,140 @@
                   "        if (a.priority === b.priority) pm.expect(a.validatedAt <= b.validatedAt).to.be.true;",
                   "    }",
                   "    pm.expect(body.meta.count).to.eql(body.data.length);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prendre le patient en charge",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}/take-charge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}",
+                "take-charge"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Patient pris en charge (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Statut, médecin et heure', () => {",
+                  "    const triage = pm.response.json().data;",
+                  "    pm.expect(triage.status).to.eql('taken_in_charge');",
+                  "    pm.expect(triage.takenInChargeBy).to.be.a('number');",
+                  "    pm.expect(triage.takenInChargeAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Le patient est sorti de la file",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/queue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "queue"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('File renvoyée (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Patient absent de la file', () => {",
+                  "    const ids = pm.response.json().data.map((e) => e.triageId);",
+                  "    pm.expect(ids).to.not.include(pm.environment.get('triageId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Le patient est dans « Mes patients »",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/my-patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "my-patients"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Liste renvoyée (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Patient présent', () => {",
+                  "    const entry = pm.response.json().data.find((e) => e.triageId === pm.environment.get('triageId'));",
+                  "    pm.expect(entry, 'patient pris en charge').to.exist;",
+                  "    pm.expect(entry.patient.id).to.eql(pm.environment.get('patientId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patient déjà pris en charge → refusé",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/triages/{{triageId}}/take-charge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "triages",
+                "{{triageId}}",
+                "take-charge"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conflit (409)', () => pm.response.to.have.status(409));",
+                  "pm.test('Message explicite', () => {",
+                  "    pm.expect(pm.response.json().message).to.eql('Ce patient est déjà pris en charge.');",
                   "});"
                 ]
               }

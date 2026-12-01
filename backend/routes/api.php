@@ -3,8 +3,10 @@
 use App\Enums\Ability;
 use App\Features\Patient\Infrastructure\Http\RegisterPatientController;
 use App\Features\Patient\Infrastructure\Http\SearchPatientsController;
+use App\Features\Triage\Infrastructure\Http\DoctorPatientsController;
 use App\Features\Triage\Infrastructure\Http\RecordTriageController;
 use App\Features\Triage\Infrastructure\Http\ReviseTriageController;
+use App\Features\Triage\Infrastructure\Http\TakeChargeController;
 use App\Features\Triage\Infrastructure\Http\ValidateTriageController;
 use App\Features\Triage\Infrastructure\Http\WaitingQueueController;
 use App\Http\Controllers\Accounts\AccountController;
@@ -51,6 +53,14 @@ Route::post('/triages/{triage}/validate', ValidateTriageController::class)
 Route::get('/queue', WaitingQueueController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::ViewQueue);
+
+Route::post('/triages/{triage}/take-charge', TakeChargeController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::TakeChargeOfPatient);
+
+Route::get('/my-patients', DoctorPatientsController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::TakeChargeOfPatient);
 
 Route::middleware('auth:sanctum')->prefix('accounts')->group(function () {
     Route::get('/', [AccountController::class, 'index'])->can(Ability::ManageAccounts);

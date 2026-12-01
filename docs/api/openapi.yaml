@@ -47,6 +47,7 @@ info:
     | Enregistrer un patient | ✓ | ✓ | |
     | Enregistrer, corriger ou valider un triage | ✓ | | |
     | Voir la file d'attente | | ✓ | |
+    | Prendre un patient en charge, voir ses patients | | ✓ | |
     | Gérer les comptes | | | ✓ |
 servers:
   - url: http://localhost:8080
@@ -63,7 +64,7 @@ tags:
       Signes vitaux, symptômes et priorité de P1 à P5. La priorité suit la grille fictive
       de `docs/triage/grille-priorites.md` (sans valeur clinique).
   - name: File d'attente
-    description: Patients triés en attente d'un médecin.
+    description: Patients en attente d'un médecin, et patients pris en charge.
   - name: Comptes
     description: Comptes du personnel (administrateur seulement).
 
@@ -525,6 +526,83 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /api/triages/{triageId}/take-charge:
+    post:
+      tags: [File d'attente]
+      operationId: takeCharge
+      summary: Prendre un patient en charge
+      description: |
+        Le patient sort de la file et rejoint les patients du médecin connecté. Le médecin
+        et l'heure sont enregistrés. L'opération est atomique : si deux médecins prennent le
+        même patient en même temps, un seul réussit et l'autre reçoit un 409. Réservé aux
+        médecins.
+      parameters:
+        - name: triageId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Patient pris en charge.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Triage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Triage introuvable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Triage introuvable. }
+        '409':
+          description: Le patient est déjà pris en charge.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Ce patient est déjà pris en charge. }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422':
+          description: Le triage n'est pas encore validé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Ce triage n’est pas encore validé. }
+
+  /api/my-patients:
+    get:
+      tags: [File d'attente]
+      operationId: listMyPatients
+      summary: Voir ses patients
+      description: |
+        Patients pris en charge par le médecin connecté, triés par priorité, puis par heure
+        de prise en charge. Réservé aux médecins.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Patients du médecin, liste éventuellement vide.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DoctorPatient' }
+                  meta:
+                    type: object
+                    required: [count]
+                    properties:
+                      count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /api/accounts:
     get:
       tags: [Comptes]
@@ -855,7 +933,7 @@ components:
         - $ref: '#/components/schemas/TriageMeasurement'
         - type: object
           description: La mesure actuelle, plus les informations du triage.
-          required: [id, patientId, nurseId, targetMinutes, history, status, recordedAt, validatedBy, validatedAt]
+          required: [id, patientId, nurseId, targetMinutes, history, status, recordedAt, validatedBy, validatedAt, takenInChargeBy, takenInChargeAt]
           properties:
             id: { type: string, format: uuid }
             patientId: { type: string, format: uuid }
@@ -865,7 +943,7 @@ components:
               type: array
               description: Mesures remplacées, de la plus ancienne à la plus récente.
               items: { $ref: '#/components/schemas/TriageMeasurement' }
-            status: { type: string, enum: [in_progress, validated] }
+            status: { type: string, enum: [in_progress, validated, taken_in_charge] }
             recordedAt: { type: string, format: date-time, description: Ouverture du triage. }
             validatedBy:
               type: [integer, 'null']
@@ -874,6 +952,13 @@ components:
               type: [string, 'null']
               format: date-time
               description: Heure de validation (null tant que le triage est en cours).
+            takenInChargeBy:
+              type: [integer, 'null']
+              description: Médecin qui a pris le patient en charge (null avant).
+            takenInChargeAt:
+              type: [string, 'null']
+              format: date-time
+              description: Heure de prise en charge (null avant).
 
     TriageConflict:
       type: object
@@ -900,6 +985,23 @@ components:
         targetMinutes: { type: integer, description: 'Délai cible de la priorité, en minutes.' }
         validatedAt: { type: string, format: date-time }
         waitingMinutes: { type: integer, description: Minutes écoulées depuis la validation. }
+
+    DoctorPatient:
+      type: object
+      required: [triageId, patient, priority, priorityLabel, takenInChargeAt]
+      properties:
+        triageId: { type: string, format: uuid }
+        patient:
+          type: object
+          required: [id, lastName, firstName, age]
+          properties:
+            id: { type: string, format: uuid }
+            lastName: { type: string, examples: [Tremblay] }
+            firstName: { type: string, examples: [Julie] }
+            age: { type: integer, description: Âge en années révolues., examples: [40] }
+        priority: { type: integer, minimum: 1, maximum: 5 }
+        priorityLabel: { type: string, examples: [Urgent] }
+        takenInChargeAt: { type: string, format: date-time }
 
     CreateAccountRequest:
       type: object

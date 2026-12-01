@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { CheckCheck, Clock, History, PencilLine, RotateCcw } from 'lucide-react'
+import { formatTime } from '../../../shared/formatTime'
 import { Alert } from '../../../shared/ui/Alert'
 import { Button } from '../../../shared/ui/Button'
 import { TriageLockedError, validateTriage, type Triage } from '../api/triageApi'
@@ -11,12 +12,6 @@ type Props = {
   onRevise: () => void
   onValidated: (triage: Triage) => void
   onNext: () => void
-}
-
-function time(iso: string): string {
-  return new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit' }).format(
-    new Date(iso),
-  )
 }
 
 function delayLabel(minutes: number): string {
@@ -85,7 +80,7 @@ export function TriageResult({
             {[...triage.history].reverse().map((measurement) => (
               <li key={measurement.measuredAt} className="flex items-center gap-2">
                 <span className="w-12 text-slate-400">
-                  {time(measurement.measuredAt)}
+                  {formatTime(measurement.measuredAt)}
                 </span>
                 <PriorityBadge priority={measurement.priority} />
                 <span>{measurement.priorityLabel}</span>
@@ -100,7 +95,7 @@ export function TriageResult({
 
       {isValidated && triage.validatedAt && (
         <Alert tone="success" role="status" className="mt-4">
-          Triage validé à {time(triage.validatedAt)} : le patient est dans la file
+          Triage validé à {formatTime(triage.validatedAt)} : le patient est dans la file
           d’attente des médecins. Il ne peut plus être modifié.
         </Alert>
       )}

@@ -81,6 +81,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Fuseau horaire de la clinique
+    |--------------------------------------------------------------------------
+    |
+    | Sert seulement à déterminer le jour courant (âge, date de naissance).
+    | Les horodatages restent en UTC : ne pas modifier « timezone » ci-dessus.
+    |
+    */
+
+    'clinic_timezone' => env('CLINIC_TIMEZONE', 'America/Toronto'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

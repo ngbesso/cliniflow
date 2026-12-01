@@ -9,14 +9,14 @@ use App\Features\Patient\Domain\Exceptions\PatientValidationError;
 use App\Features\Patient\Domain\Nam;
 use App\Features\Patient\Domain\Patient;
 use App\Features\Patient\Domain\PatientId;
-use App\Features\Shared\Application\Clock;
+use App\Features\Shared\Application\ClinicCalendar;
 use DateTimeImmutable;
 
 final readonly class RegisterPatient
 {
     public function __construct(
         private PatientRepository $patients,
-        private Clock $clock,
+        private ClinicCalendar $calendar,
     ) {}
 
     /**
@@ -33,7 +33,7 @@ final readonly class RegisterPatient
             $input->firstName,
             $this->parseBirthDate($input->birthDate),
             $nam,
-            $this->clock->now(),
+            $this->calendar->today(),
         );
 
         $existing = $this->patients->findByNam($nam);

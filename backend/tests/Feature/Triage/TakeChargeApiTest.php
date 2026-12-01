@@ -80,6 +80,19 @@ it('moves the patient from the queue to « Mes patients »', function () {
         ]);
 });
 
+it('gives the age in « Mes patients » on the current day at the clinic', function (string $now, int $age) {
+    $this->actingAs($this->doctor)->postJson("/api/triages/{$this->triageId}/take-charge")->assertOk();
+    Date::setTestNow($now);
+
+    $this->getJson('/api/my-patients')
+        ->assertOk()
+        ->assertJsonPath('data.0.patient.age', $age)
+        ->assertJsonPath('data.0.takenInChargeAt', '2026-11-30T11:00:00+00:00');
+})->with([
+    'evening before the birthday (22:09 EST)' => ['2026-12-01 03:09:00', 40],
+    'birthday, at midnight' => ['2026-12-01 05:00:00', 41],
+]);
+
 it('records the doctor and the time', function () {
     $this->actingAs($this->doctor)
         ->postJson("/api/triages/{$this->triageId}/take-charge")

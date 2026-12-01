@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Shared\Application\ClinicCalendar;
 use App\Features\Triage\Application\WaitingQueue\ListWaitingQueue;
 use App\Features\Triage\Application\WaitingQueue\QueueEntry;
 use App\Features\Triage\Domain\Priority;
@@ -21,7 +22,10 @@ function queueEntry(string $birthDate, string $validatedAt, Priority $priority =
 
 function listQueue(array $entries, string $now = '2026-11-30T11:00:00-05:00'): array
 {
-    return (new ListWaitingQueue(new InMemoryWaitingQueue($entries), new FixedClock(new DateTimeImmutable($now))))();
+    $clock = new FixedClock(new DateTimeImmutable($now));
+    $calendar = new ClinicCalendar($clock, new DateTimeZone('America/Toronto'));
+
+    return (new ListWaitingQueue(new InMemoryWaitingQueue($entries), $clock, $calendar))();
 }
 
 it('gives the age of each patient', function (string $birthDate, int $age) {
@@ -31,6 +35,21 @@ it('gives the age of each patient', function (string $birthDate, int $age) {
     'birthday today' => ['1985-11-30', 41],
     'newborn' => ['2026-11-29', 0],
 ]);
+
+it('changes the age at midnight at the clinic', function (string $now, int $age) {
+    expect(listQueue([queueEntry('1985-12-01', '2026-11-30T10:30:00-05:00')], $now)[0]->age)->toBe($age);
+})->with([
+    'evening before the birthday' => ['2026-12-01T03:09:00Z', 40],
+    'birthday, at midnight' => ['2026-12-01T05:00:00Z', 41],
+]);
+
+it('keeps the waiting time right when the clocks go back', function () {
+    // 1 h 30 EDT puis 1 h 30 EST : une heure s'est écoulée.
+    $patient = listQueue([queueEntry('1985-11-01', '2026-11-01T01:30:00-04:00')], '2026-11-01T01:30:00-05:00')[0];
+
+    expect($patient->waitingMinutes)->toBe(60)
+        ->and($patient->age)->toBe(41);
+});
 
 it('gives the waiting time in whole minutes since validation', function () {
     $patient = listQueue([queueEntry('1985-12-01', '2026-11-30T10:47:30-05:00')])[0];

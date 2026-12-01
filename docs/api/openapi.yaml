@@ -48,6 +48,7 @@ info:
     | Enregistrer, corriger ou valider un triage | ✓ | | |
     | Voir la file d'attente | | ✓ | |
     | Prendre un patient en charge, voir ses patients | | ✓ | |
+    | Voir l'historique des triages d'un patient | | ✓ | |
     | Gérer les comptes | | | ✓ |
 servers:
   - url: http://localhost:8080
@@ -325,6 +326,54 @@ paths:
                     errors: { birthDate: [La date de naissance ne peut pas être dans le futur.] }
 
   /api/patients/{patientId}/triages:
+    get:
+      tags: [Triage]
+      operationId: listPastTriages
+      summary: Voir l'historique des triages d'un patient
+      description: |
+        Triages dont le patient a été pris en charge, du plus récent au plus ancien, par
+        pages de 10. La priorité est celle de la dernière mesure, et l'infirmière est celle
+        qui a ouvert le triage. Un triage en cours ou en attente n'y figure jamais.
+        Réservé aux médecins.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          description: Numéro de page. Une page au-delà de la dernière est vide.
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: before
+          in: query
+          description: |
+            Triage de la visite en cours, qui doit appartenir au patient : seuls les
+            triages qui le précèdent sont renvoyés.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Une page de l'historique, éventuellement vide.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TriageHistory' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Patient introuvable, ou triage de référence qui n'est pas le sien.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Patient introuvable. }
+        '422':
+          description: Numéro de page ou triage de référence invalide.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              example:
+                message: Le numéro de page est invalide.
+                errors: { page: [Le numéro de page est invalide.] }
     post:
       tags: [Triage]
       operationId: recordTriage
@@ -788,6 +837,7 @@ components:
         - perform-triage
         - view-queue
         - take-charge-of-patient
+        - view-triage-history
         - view-lab-results
         - manage-accounts
         - view-audit-log
@@ -1002,6 +1052,38 @@ components:
         priority: { type: integer, minimum: 1, maximum: 5 }
         priorityLabel: { type: string, examples: [Urgent] }
         takenInChargeAt: { type: string, format: date-time }
+
+    TriageHistory:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [triageId, recordedAt, priority, priorityLabel, nurseName]
+            properties:
+              triageId: { type: string, format: uuid }
+              recordedAt: { type: string, format: date-time, description: Ouverture du triage. }
+              priority: { type: integer, minimum: 1, maximum: 5 }
+              priorityLabel: { type: string, examples: [Urgent] }
+              nurseName: { type: string, examples: [Julie Infirmière] }
+        meta:
+          type: object
+          required: [patient, page, lastPage, perPage, total]
+          properties:
+            patient:
+              type: object
+              required: [id, lastName, firstName]
+              properties:
+                id: { type: string, format: uuid }
+                lastName: { type: string, examples: [Tremblay] }
+                firstName: { type: string, examples: [Julie] }
+            page: { type: integer, minimum: 1 }
+            lastPage: { type: integer, minimum: 1, description: Vaut 1 si l'historique est vide. }
+            perPage: { type: integer, examples: [10] }
+            total: { type: integer, minimum: 0 }
 
     CreateAccountRequest:
       type: object

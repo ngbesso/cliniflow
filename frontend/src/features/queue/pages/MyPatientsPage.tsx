@@ -5,6 +5,7 @@ import { Alert } from '../../../shared/ui/Alert'
 import { Avatar } from '../../../shared/ui/Avatar'
 import { Card } from '../../../shared/ui/Card'
 import { PriorityBadge } from '../../triage/components/PriorityBadge'
+import { TriageHistoryLink } from '../../triage/components/TriageHistoryLink'
 import { useMyPatients } from '../hooks/useMyPatients'
 
 export function MyPatientsPage() {
@@ -13,7 +14,7 @@ export function MyPatientsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 animate-fade-in">
       <div className="flex items-center gap-4">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-glow">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-glow">
           <Stethoscope aria-hidden="true" className="size-6" />
         </span>
         <div>
@@ -75,9 +76,14 @@ export function MyPatientsPage() {
                     {entry.patient.age} ans · {entry.priorityLabel}
                   </p>
                 </div>
-                <p className="text-sm text-slate-500">
+                <p className="w-full text-sm text-slate-500 sm:w-auto">
                   Prise en charge à {formatTime(entry.takenInChargeAt)}
                 </p>
+                <TriageHistoryLink
+                  patient={entry.patient}
+                  beforeTriageId={entry.triageId}
+                  from="/mes-patients"
+                />
               </li>
             ))}
           </ul>

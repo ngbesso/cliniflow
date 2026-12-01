@@ -7,6 +7,7 @@ use App\Features\Triage\Infrastructure\Http\DoctorPatientsController;
 use App\Features\Triage\Infrastructure\Http\RecordTriageController;
 use App\Features\Triage\Infrastructure\Http\ReviseTriageController;
 use App\Features\Triage\Infrastructure\Http\TakeChargeController;
+use App\Features\Triage\Infrastructure\Http\TriageHistoryController;
 use App\Features\Triage\Infrastructure\Http\ValidateTriageController;
 use App\Features\Triage\Infrastructure\Http\WaitingQueueController;
 use App\Http\Controllers\Accounts\AccountController;
@@ -37,6 +38,10 @@ Route::get('/patients', SearchPatientsController::class)
 Route::post('/patients', RegisterPatientController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::RegisterPatient);
+
+Route::get('/patients/{patient}/triages', TriageHistoryController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::ViewTriageHistory);
 
 Route::post('/patients/{patient}/triages', RecordTriageController::class)
     ->middleware('auth:sanctum')

@@ -1,6 +1,7 @@
 import { ArrowRight, BadgeCheck, CalendarDays } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatar } from '../../../shared/ui/Avatar'
+import { TriageHistoryLink } from '../../triage/components/TriageHistoryLink'
 import type { Patient } from '../api/patientsApi'
 
 type Props = {
@@ -12,10 +13,10 @@ export function PatientSearchResults({ patients, exactMatch }: Props) {
   return (
     <ul aria-label="Résultats de la recherche" className="divide-y divide-slate-100">
       {patients.map((patient) => (
-        <li key={patient.id}>
+        <li key={patient.id} className="flex flex-wrap items-center gap-2">
           <Link
             to={`/patients/${patient.id}`}
-            className="group flex items-center gap-4 rounded-xl px-3 py-3.5 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600"
+            className="group flex min-w-0 flex-1 items-center gap-4 rounded-xl px-3 py-3.5 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600"
           >
             <Avatar name={`${patient.firstName} ${patient.lastName}`} />
             <div className="min-w-0 flex-1">
@@ -38,6 +39,7 @@ export function PatientSearchResults({ patients, exactMatch }: Props) {
               className="size-4.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600"
             />
           </Link>
+          <TriageHistoryLink patient={patient} from="/patients" />
         </li>
       ))}
     </ul>

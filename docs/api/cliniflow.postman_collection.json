@@ -1132,6 +1132,36 @@
           ]
         },
         {
+          "name": "Historique interdit à l'infirmière",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Se déconnecter",
           "request": {
             "method": "POST",
@@ -1413,6 +1443,124 @@
                   "pm.test('Conflit (409)', () => pm.response.to.have.status(409));",
                   "pm.test('Message explicite', () => {",
                   "    pm.expect(pm.response.json().message).to.eql('Ce patient est déjà pris en charge.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historique complet du patient",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Historique renvoyé (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Le triage pris en charge y figure, avec sa priorité et l\\'infirmière', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.meta.patient.id).to.eql(pm.environment.get('patientId'));",
+                  "    pm.expect(body.meta.perPage).to.eql(10);",
+                  "    pm.expect(body.data[0].triageId).to.eql(pm.environment.get('triageId'));",
+                  "    pm.expect(body.data[0].priority).to.eql(3);",
+                  "    pm.expect(body.data[0].nurseName).to.be.a('string').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Première visite : aucun triage antérieur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages?before={{triageId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ],
+              "query": [
+                {
+                  "key": "before",
+                  "value": "{{triageId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Historique renvoyé (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Aucun triage avant la visite en cours', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.eql([]);",
+                  "    pm.expect(body.meta.total).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page invalide → refusée",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/triages?page=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "triages"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé (422)', () => pm.response.to.have.status(422));",
+                  "pm.test('Erreur sur le champ page', () => {",
+                  "    pm.expect(pm.response.json().errors.page[0]).to.eql('Le numéro de page est invalide.');",
                   "});"
                 ]
               }

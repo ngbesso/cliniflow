@@ -145,6 +145,9 @@ paths:
       description: |
         Ouvre une session pour un compte actif. Après 5 échecs pour un même courriel et une
         même adresse IP, les tentatives sont bloquées pendant une minute.
+
+        Une même adresse IP est aussi limitée à 30 tentatives par minute, réussies ou non,
+        quel que soit le courriel. Ce seuil se règle avec `LOGIN_ATTEMPTS_PER_IP`.
       security:
         - xsrfToken: []
       requestBody:
@@ -177,7 +180,9 @@ paths:
                 errors: { email: [Identifiants invalides.] }
         '419': { $ref: '#/components/responses/CsrfMismatch' }
         '429':
-          description: Trop de tentatives.
+          description: |
+            Trop de tentatives, pour ce courriel ou pour cette adresse IP. Le message a la
+            même forme dans les deux cas.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

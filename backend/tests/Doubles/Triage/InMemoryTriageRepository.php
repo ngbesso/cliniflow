@@ -52,6 +52,19 @@ final class InMemoryTriageRepository implements TriageRepository
         $this->triages[$triage->id()->value()] = $triage;
     }
 
+    public function claim(Triage $triage): bool
+    {
+        $id = $triage->id()->value();
+
+        if (! isset($this->triages[$id]) || ! $this->triages[$id]->isWaiting()) {
+            return false;
+        }
+
+        $this->triages[$id] = $triage;
+
+        return true;
+    }
+
     public function count(): int
     {
         return count($this->triages);

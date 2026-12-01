@@ -35,6 +35,8 @@ final readonly class TriageOutput
         public string $recordedAt,
         public ?int $validatedBy,
         public ?string $validatedAt,
+        public ?int $takenInChargeBy,
+        public ?string $takenInChargeAt,
     ) {}
 
     public static function fromTriage(Triage $triage): self
@@ -58,6 +60,8 @@ final readonly class TriageOutput
             recordedAt: $triage->recordedAt()->format(DATE_ATOM),
             validatedBy: $triage->validatedBy(),
             validatedAt: $triage->validatedAt()?->format(DATE_ATOM),
+            takenInChargeBy: $triage->takenInChargeBy(),
+            takenInChargeAt: $triage->takenInChargeAt()?->format(DATE_ATOM),
         );
     }
 

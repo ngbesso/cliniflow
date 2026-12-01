@@ -5,6 +5,7 @@ namespace App\Features\Triage\Infrastructure\Persistence;
 use App\Features\Triage\Application\Exceptions\TriageAlreadyInProgress;
 use App\Features\Triage\Application\Ports\TriageRepository;
 use App\Features\Triage\Domain\Consciousness;
+use App\Features\Triage\Domain\Exceptions\TriageAlreadyValidated;
 use App\Features\Triage\Domain\Priority;
 use App\Features\Triage\Domain\PriorityAssessment;
 use App\Features\Triage\Domain\Symptom;
@@ -76,6 +77,17 @@ final class EloquentTriageRepository implements TriageRepository
     public function save(Triage $triage): void
     {
         DB::transaction(function () use ($triage) {
+            // Le triage a pu être validé, ou le patient pris en charge, depuis
+            // la lecture : sans ce contrôle sous verrou, on écraserait le
+            // nouveau statut et le patient pourrait revenir dans la file.
+            $status = DB::table('triages')->where('id', $triage->id()->value())->lockForUpdate()->value('status');
+
+            if ($status !== TriageStatus::InProgress->value) {
+                throw $triage->isInProgress()
+                    ? TriageAlreadyValidated::cannotBeModified()
+                    : TriageAlreadyValidated::cannotBeValidatedTwice();
+            }
+
             TriageModel::query()->whereKey($triage->id()->value())->update([
                 'status' => $triage->status()->value,
                 'validated_by' => $triage->validatedBy(),
@@ -95,6 +107,23 @@ final class EloquentTriageRepository implements TriageRepository
                 ]);
             }
         });
+    }
+
+    public function claim(Triage $triage): bool
+    {
+        // Une seule requête qui vérifie et modifie à la fois : la base traite
+        // les deux médecins l'un après l'autre, et le second ne trouve plus
+        // de ligne « validated ».
+        $updated = TriageModel::query()
+            ->whereKey($triage->id()->value())
+            ->where('status', TriageStatus::Validated->value)
+            ->update([
+                'status' => $triage->status()->value,
+                'taken_in_charge_by' => $triage->takenInChargeBy(),
+                'taken_in_charge_at' => $triage->takenInChargeAt(),
+            ]);
+
+        return $updated === 1;
     }
 
     /**
@@ -166,6 +195,8 @@ final class EloquentTriageRepository implements TriageRepository
             $model->recorded_at->toDateTimeImmutable(),
             $model->validated_by,
             $model->validated_at?->toDateTimeImmutable(),
+            $model->taken_in_charge_by,
+            $model->taken_in_charge_at?->toDateTimeImmutable(),
         );
     }
 

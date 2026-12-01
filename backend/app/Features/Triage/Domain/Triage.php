@@ -2,7 +2,9 @@
 
 namespace App\Features\Triage\Domain;
 
+use App\Features\Triage\Domain\Exceptions\PatientAlreadyTakenInCharge;
 use App\Features\Triage\Domain\Exceptions\TriageAlreadyValidated;
+use App\Features\Triage\Domain\Exceptions\TriageNotValidated;
 use DateTimeImmutable;
 
 final readonly class Triage
@@ -20,6 +22,8 @@ final readonly class Triage
         private DateTimeImmutable $recordedAt,
         private ?int $validatedBy = null,
         private ?DateTimeImmutable $validatedAt = null,
+        private ?int $takenInChargeBy = null,
+        private ?DateTimeImmutable $takenInChargeAt = null,
     ) {}
 
     /**
@@ -59,8 +63,22 @@ final readonly class Triage
         DateTimeImmutable $recordedAt,
         ?int $validatedBy = null,
         ?DateTimeImmutable $validatedAt = null,
+        ?int $takenInChargeBy = null,
+        ?DateTimeImmutable $takenInChargeAt = null,
     ): self {
-        return new self($id, $patientId, $nurseId, $current, $history, $status, $recordedAt, $validatedBy, $validatedAt);
+        return new self(
+            $id,
+            $patientId,
+            $nurseId,
+            $current,
+            $history,
+            $status,
+            $recordedAt,
+            $validatedBy,
+            $validatedAt,
+            $takenInChargeBy,
+            $takenInChargeAt,
+        );
     }
 
     /**
@@ -73,7 +91,7 @@ final readonly class Triage
      */
     public function revise(VitalSigns $vitals, array $symptoms, int $nurseId, DateTimeImmutable $now): self
     {
-        if ($this->status === TriageStatus::Validated) {
+        if (! $this->isInProgress()) {
             throw TriageAlreadyValidated::cannotBeModified();
         }
 
@@ -96,7 +114,7 @@ final readonly class Triage
      */
     public function validate(int $nurseId, DateTimeImmutable $now): self
     {
-        if ($this->status === TriageStatus::Validated) {
+        if (! $this->isInProgress()) {
             throw TriageAlreadyValidated::cannotBeValidatedTwice();
         }
 
@@ -109,6 +127,36 @@ final readonly class Triage
             TriageStatus::Validated,
             $this->recordedAt,
             $nurseId,
+            $now,
+        );
+    }
+
+    /**
+     * Un médecin prend le patient en charge : il sort de la file. Le médecin
+     * et l'heure sont conservés.
+     *
+     * @throws TriageNotValidated
+     * @throws PatientAlreadyTakenInCharge
+     */
+    public function takeCharge(int $doctorId, DateTimeImmutable $now): self
+    {
+        match ($this->status) {
+            TriageStatus::InProgress => throw new TriageNotValidated,
+            TriageStatus::TakenInCharge => throw new PatientAlreadyTakenInCharge,
+            TriageStatus::Validated => null,
+        };
+
+        return new self(
+            $this->id,
+            $this->patientId,
+            $this->nurseId,
+            $this->current,
+            $this->history,
+            TriageStatus::TakenInCharge,
+            $this->recordedAt,
+            $this->validatedBy,
+            $this->validatedAt,
+            $doctorId,
             $now,
         );
     }
@@ -199,6 +247,17 @@ final readonly class Triage
     public function isOpen(): bool
     {
         return $this->isInProgress() || $this->isWaiting();
+    }
+
+    /** Médecin qui a pris le patient en charge. */
+    public function takenInChargeBy(): ?int
+    {
+        return $this->takenInChargeBy;
+    }
+
+    public function takenInChargeAt(): ?DateTimeImmutable
+    {
+        return $this->takenInChargeAt;
     }
 
     public function validatedBy(): ?int

@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $status
  * @property int|null $validated_by
  * @property CarbonImmutable|null $validated_at
+ * @property int|null $taken_in_charge_by
+ * @property CarbonImmutable|null $taken_in_charge_at
  * @property CarbonImmutable $recorded_at
  */
 final class TriageModel extends Model
@@ -47,6 +49,7 @@ final class TriageModel extends Model
             'recorded_at' => 'immutable_datetime',
             'measured_at' => 'immutable_datetime',
             'validated_at' => 'immutable_datetime',
+            'taken_in_charge_at' => 'immutable_datetime',
         ];
     }
 }

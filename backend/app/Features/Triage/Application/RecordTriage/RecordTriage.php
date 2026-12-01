@@ -2,7 +2,10 @@
 
 namespace App\Features\Triage\Application\RecordTriage;
 
+use App\Features\Audit\Application\Ports\AuditLog;
+use App\Features\Audit\Domain\AuditAction;
 use App\Features\Shared\Application\Clock;
+use App\Features\Shared\Application\Transaction;
 use App\Features\Triage\Application\Exceptions\PatientNotFound;
 use App\Features\Triage\Application\Exceptions\TriageAlreadyInProgress;
 use App\Features\Triage\Application\Ports\PatientDirectory;
@@ -18,6 +21,8 @@ final readonly class RecordTriage
         private TriageRepository $triages,
         private PatientDirectory $patients,
         private Clock $clock,
+        private AuditLog $audit,
+        private Transaction $transaction,
     ) {}
 
     /**
@@ -26,6 +31,20 @@ final readonly class RecordTriage
      * @throws TriageAlreadyInProgress
      */
     public function __invoke(RecordTriageInput $input): TriageOutput
+    {
+        try {
+            return $this->record($input);
+        } catch (TriageAlreadyInProgress $conflict) {
+            // La réponse montre le triage existant : c'est un accès au
+            // dossier. On le journalise ici, car la transaction du nouveau
+            // triage a pu être annulée.
+            $this->audit->record(AuditAction::TriageViewed, $conflict->existing->patientId());
+
+            throw $conflict;
+        }
+    }
+
+    private function record(RecordTriageInput $input): TriageOutput
     {
         if (! $this->patients->exists($input->patientId)) {
             throw new PatientNotFound;
@@ -48,7 +67,10 @@ final readonly class RecordTriage
             $this->clock->now(),
         );
 
-        $this->triages->add($triage);
+        $this->transaction->run(function () use ($triage) {
+            $this->triages->add($triage);
+            $this->audit->record(AuditAction::TriageRecorded, $triage->patientId());
+        });
 
         return TriageOutput::fromTriage($triage);
     }

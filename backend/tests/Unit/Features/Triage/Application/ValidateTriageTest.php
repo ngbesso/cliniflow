@@ -9,7 +9,9 @@ use App\Features\Triage\Application\ValidateTriage\ValidateTriage;
 use App\Features\Triage\Domain\Exceptions\TriageAlreadyValidated;
 use App\Features\Triage\Domain\Triage;
 use App\Features\Triage\Domain\TriageId;
+use Tests\Doubles\Audit\InMemoryAuditLog;
 use Tests\Doubles\FixedClock;
+use Tests\Doubles\ImmediateTransaction;
 use Tests\Doubles\Triage\InMemoryPatientDirectory;
 use Tests\Doubles\Triage\InMemoryTriageRepository;
 use Tests\Unit\Features\Triage\Domain\VitalSignsFactory;
@@ -27,12 +29,15 @@ function inProgressTriage(string $patientId, array $vitals = []): Triage
 }
 
 beforeEach(function () {
+    $this->audit = new InMemoryAuditLog;
     $this->triages = new InMemoryTriageRepository;
     $this->triage = inProgressTriage('aaaaaaaa-0000-4000-8000-000000000001', ['pain' => 6]);
     $this->triages->add($this->triage);
     $this->validateTriage = new ValidateTriage(
         $this->triages,
         new FixedClock(new DateTimeImmutable('2026-11-30T10:45:00-05:00')),
+        $this->audit,
+        new ImmediateTransaction,
     );
 });
 
@@ -69,6 +74,8 @@ it('refuses a new triage for a patient waiting in the queue', function () {
         $this->triages,
         new InMemoryPatientDirectory(['aaaaaaaa-0000-4000-8000-000000000001']),
         new FixedClock(new DateTimeImmutable('2026-11-30T11:00:00-05:00')),
+        $this->audit,
+        new ImmediateTransaction,
     );
 
     expect(fn () => $recordTriage(new RecordTriageInput(

@@ -6,7 +6,9 @@ use App\Features\Triage\Application\MeasurementInput;
 use App\Features\Triage\Application\RecordTriage\RecordTriage;
 use App\Features\Triage\Application\RecordTriage\RecordTriageInput;
 use App\Features\Triage\Domain\Exceptions\InvalidVitalSign;
+use Tests\Doubles\Audit\InMemoryAuditLog;
 use Tests\Doubles\FixedClock;
+use Tests\Doubles\ImmediateTransaction;
 use Tests\Doubles\Triage\InMemoryPatientDirectory;
 use Tests\Doubles\Triage\InMemoryTriageRepository;
 
@@ -41,11 +43,14 @@ function measurementInput(array $overrides = []): MeasurementInput
 }
 
 beforeEach(function () {
+    $this->audit = new InMemoryAuditLog;
     $this->triages = new InMemoryTriageRepository;
     $this->recordTriage = new RecordTriage(
         $this->triages,
         new InMemoryPatientDirectory([PATIENT_ID]),
         new FixedClock(new DateTimeImmutable('2026-11-30T10:15:00-05:00')),
+        $this->audit,
+        new ImmediateTransaction,
     );
 });
 

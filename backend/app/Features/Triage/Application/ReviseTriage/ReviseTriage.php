@@ -2,7 +2,10 @@
 
 namespace App\Features\Triage\Application\ReviseTriage;
 
+use App\Features\Audit\Application\Ports\AuditLog;
+use App\Features\Audit\Domain\AuditAction;
 use App\Features\Shared\Application\Clock;
+use App\Features\Shared\Application\Transaction;
 use App\Features\Triage\Application\Exceptions\TriageNotFound;
 use App\Features\Triage\Application\Ports\TriageRepository;
 use App\Features\Triage\Application\TriageOutput;
@@ -14,6 +17,8 @@ final readonly class ReviseTriage
     public function __construct(
         private TriageRepository $triages,
         private Clock $clock,
+        private AuditLog $audit,
+        private Transaction $transaction,
     ) {}
 
     /**
@@ -32,7 +37,10 @@ final readonly class ReviseTriage
             $this->clock->now(),
         );
 
-        $this->triages->save($revised);
+        $this->transaction->run(function () use ($revised) {
+            $this->triages->save($revised);
+            $this->audit->record(AuditAction::TriageRevised, $revised->patientId());
+        });
 
         return TriageOutput::fromTriage($revised);
     }

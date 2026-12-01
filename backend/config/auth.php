@@ -122,4 +122,20 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tentatives de connexion par adresse IP
+    |--------------------------------------------------------------------------
+    |
+    | Maximum par minute, tous courriels confondus (au moins 1). Un service
+    | partage souvent une seule adresse IP : garder une marge pour les
+    | changements d'équipe.
+    |
+    | Derrière un proxy, Laravel voit l'adresse du proxy tant qu'il n'est pas
+    | déclaré de confiance : tous les utilisateurs partagent alors la limite.
+    |
+    */
+
+    'login_attempts_per_ip' => (int) env('LOGIN_ATTEMPTS_PER_IP', 30),
+
 ];

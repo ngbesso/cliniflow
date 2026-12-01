@@ -141,7 +141,9 @@ export function TriageHistoryPage() {
                     </p>
                     <p className="text-sm text-slate-500">{triage.priorityLabel}</p>
                   </div>
-                  <p className="text-sm text-slate-500">Triage par {triage.nurseName}</p>
+                  <p className="w-full text-sm text-slate-500 sm:w-auto">
+                    Triage par {triage.nurseName}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -149,7 +151,7 @@ export function TriageHistoryPage() {
             {data.meta.lastPage > 1 && (
               <nav
                 aria-label="Pages de l'historique"
-                className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-4"
+                className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4"
               >
                 <Button
                   variant="secondary"
@@ -160,7 +162,10 @@ export function TriageHistoryPage() {
                 >
                   Précédente
                 </Button>
-                <p aria-live="polite" className="text-sm text-slate-500">
+                <p
+                  aria-live="polite"
+                  className="order-first w-full text-center text-sm text-slate-500 sm:order-none sm:w-auto"
+                >
                   Page {data.meta.page} sur {data.meta.lastPage}
                 </p>
                 <Button

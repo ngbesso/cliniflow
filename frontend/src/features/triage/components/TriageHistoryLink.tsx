@@ -25,7 +25,7 @@ export function TriageHistoryLink({ patient, beforeTriageId, from }: Props) {
     <Link
       to={`/patients/${patient.id}/triages${query}`}
       state={{ from }}
-      aria-label={`Historique des triages de ${patient.firstName} ${patient.lastName}`}
+      aria-label={`Historique des triages : ${patient.firstName} ${patient.lastName}`}
       className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
     >
       <History aria-hidden="true" className="size-4" />

@@ -36,7 +36,7 @@ describe('TriageHistoryLink', () => {
     renderLink(['view-triage-history'], 't1')
 
     expect(
-      screen.getByRole('link', { name: 'Historique des triages de Julie Tremblay' }),
+      screen.getByRole('link', { name: 'Historique des triages : Julie Tremblay' }),
     ).toHaveAttribute('href', '/patients/p1/triages?before=t1')
   })
 

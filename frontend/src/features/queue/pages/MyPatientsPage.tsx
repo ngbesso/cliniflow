@@ -76,7 +76,7 @@ export function MyPatientsPage() {
                   </p>
                 </div>
                 <p className="text-sm text-slate-500">
-                  Pris en charge à {formatTime(entry.takenInChargeAt)}
+                  Prise en charge à {formatTime(entry.takenInChargeAt)}
                 </p>
               </li>
             ))}

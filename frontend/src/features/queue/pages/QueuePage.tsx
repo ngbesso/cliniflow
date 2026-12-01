@@ -135,7 +135,7 @@ export function QueuePage() {
 
       {taking.isSuccess && (
         <Alert tone="success" role="status">
-          {targetName} est pris en charge.{' '}
+          {targetName} fait maintenant partie de vos patients.{' '}
           <Link to="/mes-patients" className="font-semibold underline">
             Voir mes patients
           </Link>

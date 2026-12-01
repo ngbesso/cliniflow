@@ -36,7 +36,7 @@ describe('MyPatientsPage', () => {
     expect(within(list).getByText('Tremblay, Julie')).toBeInTheDocument()
     expect(within(list).getByText('40 ans · Très urgent')).toBeInTheDocument()
     expect(within(list).getByText('P2')).toBeInTheDocument()
-    expect(within(list).getByText(/Pris en charge à/)).toBeInTheDocument()
+    expect(within(list).getByText(/Prise en charge à/)).toBeInTheDocument()
   })
 
   it('sends the doctor to the queue when the list is empty', async () => {

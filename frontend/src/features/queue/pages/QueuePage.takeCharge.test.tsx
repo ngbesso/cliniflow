@@ -69,7 +69,7 @@ describe('QueuePage — prise en charge', () => {
     await userEvent.setup().click(await screen.findByRole('button', button))
 
     expect(
-      await screen.findByText(/Julie Tremblay est pris en charge/),
+      await screen.findByText(/Julie Tremblay fait maintenant partie de vos patients/),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Voir mes patients' })).toHaveAttribute(
       'href',

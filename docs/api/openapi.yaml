@@ -38,6 +38,31 @@ info:
     | 419 | Jeton CSRF absent ou invalide |
     | 422 | Données invalides ou règle métier non respectée |
     | 429 | Trop de requêtes |
+    | 500 | Erreur interne, y compris l'échec du journal d'audit |
+
+    ## Journal des accès
+
+    Chaque accès à un dossier ajoute une entrée au journal : utilisateur, action, patient,
+    date et heure, adresse IP. Le journal ne contient aucune donnée médicale ni le texte
+    des recherches, et ses entrées ne peuvent être ni modifiées ni supprimées.
+
+    | Action | Enregistrée quand |
+    |---|---|
+    | `patient.registered` | Un dossier est créé |
+    | `patient.identity_viewed` | Une recherche affiche un patient (une entrée chacun), ou un doublon est signalé (409) |
+    | `patient.taken_in_charge` | Un médecin prend le patient en charge |
+    | `triage.recorded` | Un triage est enregistré |
+    | `triage.revised` | Un triage est corrigé |
+    | `triage.validated` | Un triage est validé |
+    | `triage.viewed` | Le triage déjà ouvert est renvoyé (409) |
+    | `triage.history_viewed` | L'historique des triages est consulté |
+
+    Si l'entrée ne peut pas être écrite, l'API répond **500**, l'action est annulée et
+    aucune donnée du dossier n'est renvoyée.
+
+    La file d'attente (`GET /api/queue`) et « Mes patients » (`GET /api/my-patients`) sont
+    des listes de travail, pas des consultations de dossier : leur affichage n'est pas
+    journalisé.
 
     ## Droits par rôle
 

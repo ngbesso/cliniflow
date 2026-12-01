@@ -95,6 +95,23 @@ it('shows the name, the age, the priority and the waiting time', function () {
         ->assertJsonMissingPath('data.0.patient.nam');
 });
 
+it('gives the age on the current day at the clinic, not in UTC', function (string $now, int $age) {
+    Date::setTestNow('2026-11-30 10:00:00');
+    queuedPatient('Tremblay', 'TREJ85120112', '1985-12-01');
+    Date::setTestNow($now);
+
+    $this->actingAs($this->doctor)
+        ->getJson('/api/queue')
+        ->assertOk()
+        ->assertJsonPath('data.0.patient.age', $age)
+        ->assertJsonPath('data.0.validatedAt', '2026-11-30T10:00:00+00:00');
+})->with([
+    'evening before the birthday (22:09 EST)' => ['2026-12-01 03:09:00', 40],
+    'last second before the birthday' => ['2026-12-01 04:59:59', 40],
+    'birthday, at midnight' => ['2026-12-01 05:00:00', 41],
+    'birthday, in the evening' => ['2026-12-02 03:09:00', 41],
+]);
+
 it('leaves out triages that are still in progress', function () {
     Date::setTestNow('2026-11-30 10:00:00');
     queuedPatient('Tremblay', 'TREJ85120112', '1985-12-01', validate: false);

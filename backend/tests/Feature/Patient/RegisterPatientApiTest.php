@@ -62,6 +62,31 @@ it('rejects a birth date in the future', function () {
         ->assertJsonValidationErrors(['birthDate' => 'La date de naissance ne peut pas être dans le futur.']);
 });
 
+it('rejects tomorrow as a birth date in the evening, when it is already tomorrow in UTC', function () {
+    Date::setTestNow('2026-12-01 03:09:00'); // 30 novembre, 22 h 09 à la clinique
+
+    registerPatientRequest(['birthDate' => '2026-12-01'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['birthDate' => 'La date de naissance ne peut pas être dans le futur.']);
+
+    expect(DB::table('patients')->count())->toBe(0);
+});
+
+it('accepts a baby born today in the evening', function () {
+    Date::setTestNow('2026-12-01 03:09:00'); // 30 novembre, 22 h 09 à la clinique
+
+    registerPatientRequest(['birthDate' => '2026-11-30'])
+        ->assertCreated()
+        ->assertJsonPath('data.birthDate', '2026-11-30');
+});
+
+it('reads the time zone of the clinic from the configuration', function () {
+    config(['app.clinic_timezone' => 'Asia/Tokyo']);
+    Date::setTestNow('2026-11-30 15:00:00'); // 1er décembre, 0 h 00 à Tokyo
+
+    registerPatientRequest(['birthDate' => '2026-12-01'])->assertCreated();
+});
+
 it('rejects a birth date that does not exist', function () {
     registerPatientRequest(['birthDate' => '2025-02-30'])
         ->assertUnprocessable()

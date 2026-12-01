@@ -6,6 +6,7 @@ use App\Features\Patient\Application\RegisterPatient\RegisterPatientInput;
 use App\Features\Patient\Domain\Exceptions\BirthDateInFuture;
 use App\Features\Patient\Domain\Exceptions\InvalidBirthDate;
 use App\Features\Patient\Domain\Exceptions\InvalidNam;
+use App\Features\Shared\Application\ClinicCalendar;
 use Tests\Doubles\FixedClock;
 use Tests\Doubles\Patient\InMemoryPatientRepository;
 
@@ -13,7 +14,10 @@ beforeEach(function () {
     $this->patients = new InMemoryPatientRepository;
     $this->registerPatient = new RegisterPatient(
         $this->patients,
-        new FixedClock(new DateTimeImmutable('2026-11-29 10:00')),
+        new ClinicCalendar(
+            new FixedClock(new DateTimeImmutable('2026-11-29 10:00')),
+            new DateTimeZone('America/Toronto'),
+        ),
     );
 });
 

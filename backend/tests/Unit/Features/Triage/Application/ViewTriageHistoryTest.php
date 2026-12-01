@@ -1,17 +1,19 @@
 <?php
 
+use App\Features\Audit\Domain\AuditAction;
 use App\Features\Triage\Application\Exceptions\PatientNotFound;
 use App\Features\Triage\Application\Exceptions\TriageNotFound;
 use App\Features\Triage\Application\TriageHistory\PastTriage;
 use App\Features\Triage\Application\TriageHistory\PatientIdentity;
 use App\Features\Triage\Application\TriageHistory\ViewTriageHistory;
 use App\Features\Triage\Domain\Priority;
+use Tests\Doubles\Audit\InMemoryAuditLog;
 use Tests\Doubles\Triage\InMemoryTriageHistory;
 
 /**
  * Historique de $count triages, t1 étant le plus récent.
  */
-function historyOf(int $count): ViewTriageHistory
+function historyOf(int $count, InMemoryAuditLog $audit = new InMemoryAuditLog): ViewTriageHistory
 {
     $triages = array_map(fn (int $i) => new PastTriage(
         "t{$i}",
@@ -20,7 +22,10 @@ function historyOf(int $count): ViewTriageHistory
         'Julie Infirmière',
     ), $count === 0 ? [] : range(1, $count));
 
-    return new ViewTriageHistory(new InMemoryTriageHistory(new PatientIdentity('p1', 'Tremblay', 'Julie'), $triages));
+    return new ViewTriageHistory(
+        new InMemoryTriageHistory(new PatientIdentity('p1', 'Tremblay', 'Julie'), $triages),
+        $audit,
+    );
 }
 
 it('returns 10 triages per page', function () {
@@ -61,3 +66,19 @@ it('refuses an unknown patient', function () {
 it('refuses a reference that is not a triage of this patient', function () {
     historyOf(1)('p1', beforeTriageId: 'autre');
 })->throws(TriageNotFound::class);
+
+it('records the access, even without any past triage', function () {
+    $audit = new InMemoryAuditLog;
+
+    historyOf(0, $audit)('p1');
+
+    expect($audit->entries)->toBe([[AuditAction::TriageHistoryViewed, 'p1']]);
+});
+
+it('records nothing when nothing is shown', function () {
+    $audit = new InMemoryAuditLog;
+
+    expect(fn () => historyOf(1, $audit)('inconnu'))->toThrow(PatientNotFound::class)
+        ->and(fn () => historyOf(1, $audit)('p1', beforeTriageId: 'autre'))->toThrow(TriageNotFound::class)
+        ->and($audit->entries)->toBe([]);
+});

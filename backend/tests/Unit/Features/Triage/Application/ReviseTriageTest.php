@@ -9,7 +9,9 @@ use App\Features\Triage\Domain\Exceptions\TriageAlreadyValidated;
 use App\Features\Triage\Domain\Triage;
 use App\Features\Triage\Domain\TriageId;
 use App\Features\Triage\Domain\TriageStatus;
+use Tests\Doubles\Audit\InMemoryAuditLog;
 use Tests\Doubles\FixedClock;
+use Tests\Doubles\ImmediateTransaction;
 use Tests\Doubles\Triage\InMemoryTriageRepository;
 use Tests\Unit\Features\Triage\Domain\VitalSignsFactory;
 
@@ -31,6 +33,7 @@ function revision(string $triageId, array $overrides = []): ReviseTriageInput
 }
 
 beforeEach(function () {
+    $this->audit = new InMemoryAuditLog;
     $this->triages = new InMemoryTriageRepository;
     $this->triage = Triage::record(
         TriageId::generate(),
@@ -44,6 +47,8 @@ beforeEach(function () {
     $this->reviseTriage = new ReviseTriage(
         $this->triages,
         new FixedClock(new DateTimeImmutable('2026-11-30T10:40:00-05:00')),
+        $this->audit,
+        new ImmediateTransaction,
     );
 });
 

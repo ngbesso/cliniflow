@@ -1,10 +1,12 @@
 <?php
 
+use App\Features\Audit\Domain\AuditAction;
 use App\Features\Patient\Application\Exceptions\SearchTermTooShort;
 use App\Features\Patient\Application\SearchPatients\SearchPatients;
 use App\Features\Patient\Domain\Nam;
 use App\Features\Patient\Domain\Patient;
 use App\Features\Patient\Domain\PatientId;
+use Tests\Doubles\Audit\InMemoryAuditLog;
 use Tests\Doubles\Patient\InMemoryPatientRepository;
 
 function addPatient(InMemoryPatientRepository $patients, string $lastName, string $firstName, string $nam): Patient
@@ -24,7 +26,8 @@ function addPatient(InMemoryPatientRepository $patients, string $lastName, strin
 
 beforeEach(function () {
     $this->patients = new InMemoryPatientRepository;
-    $this->search = new SearchPatients($this->patients);
+    $this->audit = new InMemoryAuditLog;
+    $this->search = new SearchPatients($this->patients, $this->audit);
 });
 
 it('finds patients by last or first name, sorted by name', function () {
@@ -76,3 +79,21 @@ it('finds nothing for an unknown NAM', function () {
 it('requires at least 2 characters', function (string $term) {
     ($this->search)($term);
 })->throws(SearchTermTooShort::class, 'Saisissez au moins 2 caractères.')->with(['', 'a', '  b  ']);
+
+it('records one access per patient shown, and nothing without a result', function () {
+    $julie = addPatient($this->patients, 'Tremblay', 'Julie', 'TREJ85120112');
+    $julien = addPatient($this->patients, 'Gagnon', 'Julien', 'GAGJ85120112');
+    addPatient($this->patients, 'Roy', 'Marc', 'ROYM85120112');
+
+    ($this->search)('inconnu');
+    expect($this->audit->entries)->toBe([]);
+
+    ($this->search)('jul');
+    ($this->search)('TREJ85120112');
+
+    expect($this->audit->entries)->toBe([
+        [AuditAction::PatientIdentityViewed, $julien->id()->value()],
+        [AuditAction::PatientIdentityViewed, $julie->id()->value()],
+        [AuditAction::PatientIdentityViewed, $julie->id()->value()],
+    ]);
+});

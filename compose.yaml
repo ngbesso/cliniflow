@@ -38,6 +38,9 @@ services:
   # Base de données
   mysql:
     image: mysql:8.4
+    # Le journal d'audit est protégé par des triggers. Sans cette option,
+    # MySQL interdit à un compte non administrateur d'en créer (erreur 1419).
+    command: --log-bin-trust-function-creators=1
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-cliniflow}
       MYSQL_USER: ${DB_USERNAME:-cliniflow}

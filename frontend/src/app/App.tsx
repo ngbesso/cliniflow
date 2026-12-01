@@ -8,6 +8,7 @@ import { RegisterPatientPage } from '../features/patients/pages/RegisterPatientP
 import { MyPatientsPage } from '../features/queue/pages/MyPatientsPage'
 import { QueuePage } from '../features/queue/pages/QueuePage'
 import { SearchPatientsPage } from '../features/patients/pages/SearchPatientsPage'
+import { TriageHistoryPage } from '../features/triage/pages/TriageHistoryPage'
 import { TriagePage } from '../features/triage/pages/TriagePage'
 import { AppShell } from './AppShell'
 
@@ -26,6 +27,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/patients" element={<SearchPatientsPage />} />
         <Route path="/patients/nouveau" element={<RegisterPatientPage />} />
+        <Route path="/patients/:patientId/triages" element={<TriageHistoryPage />} />
         <Route path="/triage" element={<TriagePage />} />
         <Route path="/file-attente" element={<QueuePage />} />
         <Route path="/mes-patients" element={<MyPatientsPage />} />

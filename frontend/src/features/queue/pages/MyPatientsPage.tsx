@@ -5,6 +5,7 @@ import { Alert } from '../../../shared/ui/Alert'
 import { Avatar } from '../../../shared/ui/Avatar'
 import { Card } from '../../../shared/ui/Card'
 import { PriorityBadge } from '../../triage/components/PriorityBadge'
+import { TriageHistoryLink } from '../../triage/components/TriageHistoryLink'
 import { useMyPatients } from '../hooks/useMyPatients'
 
 export function MyPatientsPage() {
@@ -78,6 +79,11 @@ export function MyPatientsPage() {
                 <p className="text-sm text-slate-500">
                   Prise en charge à {formatTime(entry.takenInChargeAt)}
                 </p>
+                <TriageHistoryLink
+                  patient={entry.patient}
+                  beforeTriageId={entry.triageId}
+                  from="/mes-patients"
+                />
               </li>
             ))}
           </ul>

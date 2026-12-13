@@ -12,6 +12,7 @@ export const abilitySchema = z.enum([
   'perform-triage',
   'view-queue',
   'take-charge-of-patient',
+  'view-patient-record',
   'view-triage-history',
   'view-lab-results',
   'manage-accounts',

@@ -4,6 +4,7 @@ import { AccountsPage } from '../features/accounts/pages/AccountsPage'
 import { LoginPage } from '../features/auth/pages/LoginPage'
 import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage'
 import { HomePage } from '../features/home/pages/HomePage'
+import { PatientRecordPage } from '../features/patients/pages/PatientRecordPage'
 import { RegisterPatientPage } from '../features/patients/pages/RegisterPatientPage'
 import { MyPatientsPage } from '../features/queue/pages/MyPatientsPage'
 import { QueuePage } from '../features/queue/pages/QueuePage'
@@ -27,6 +28,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/patients" element={<SearchPatientsPage />} />
         <Route path="/patients/nouveau" element={<RegisterPatientPage />} />
+        <Route path="/patients/:patientId" element={<PatientRecordPage />} />
         <Route path="/patients/:patientId/triages" element={<TriageHistoryPage />} />
         <Route path="/triage" element={<TriagePage />} />
         <Route path="/file-attente" element={<QueuePage />} />

@@ -355,6 +355,79 @@ paths:
                     message: La date de naissance ne peut pas être dans le futur.
                     errors: { birthDate: [La date de naissance ne peut pas être dans le futur.] }
 
+  /api/patients/{patientId}:
+    get:
+      tags: [Patients]
+      operationId: viewPatientRecord
+      summary: Consulter le dossier d'un patient
+      description: |
+        Identité, triage de la visite en cours (le plus récent, quel que soit son statut)
+        et les 5 triages pris en charge qui le précèdent, avec leur nombre total : les
+        autres sont dans l'historique des triages. Le NAM n'est envoyé que masqué. Chaque
+        consultation est journalisée (`patient.record_viewed`). Réponse jamais mise en
+        cache. Réservé aux médecins.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Le dossier du patient.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PatientRecord' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Patient introuvable. Le message seul, sans détail technique.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Patient introuvable. }
+
+  /api/patients/{patientId}/nam/reveal:
+    post:
+      tags: [Patients]
+      operationId: revealNam
+      summary: Révéler le NAM d'un patient
+      description: |
+        Renvoie le NAM en clair, à la demande explicite du médecin. Chaque révélation est
+        journalisée à part (`patient.nam_revealed`). Réponse jamais mise en cache.
+        Réservé aux médecins.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Le NAM en clair.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [nam]
+                    properties:
+                      nam: { type: string, pattern: '^[A-Z]{4}[0-9]{8}$', examples: [TREJ85061512] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Patient introuvable. Le message seul, sans détail technique.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Patient introuvable. }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+
   /api/patients/{patientId}/triages:
     get:
       tags: [Triage]
@@ -867,6 +940,7 @@ components:
         - perform-triage
         - view-queue
         - take-charge-of-patient
+        - view-patient-record
         - view-triage-history
         - view-lab-results
         - manage-accounts
@@ -1082,6 +1156,66 @@ components:
         priority: { type: integer, minimum: 1, maximum: 5 }
         priorityLabel: { type: string, examples: [Urgent] }
         takenInChargeAt: { type: string, format: date-time }
+
+    PatientRecord:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [id, lastName, firstName, birthDate, age, maskedNam, currentTriage, pastTriages]
+          properties:
+            id: { type: string, format: uuid }
+            lastName: { type: string, examples: [Tremblay] }
+            firstName: { type: string, examples: [Julie] }
+            birthDate: { type: string, format: date }
+            age: { type: integer, minimum: 0, description: Âge au jour de la clinique. }
+            maskedNam:
+              type: string
+              description: NAM masqué ; seuls les 4 derniers chiffres restent lisibles.
+              examples: [•••• •••• 1512]
+            currentTriage:
+              description: Triage le plus récent, ou null si le patient n'a jamais été trié.
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [id, status, priority, priorityLabel, reasons, vitals, symptoms, recordedAt, nurseName, validatedAt, takenInChargeAt, doctorName]
+                  properties:
+                    id: { type: string, format: uuid }
+                    status: { type: string, enum: [in_progress, validated, taken_in_charge] }
+                    priority: { type: integer, minimum: 1, maximum: 5 }
+                    priorityLabel: { type: string, examples: [Réanimation] }
+                    reasons:
+                      type: array
+                      items: { type: string }
+                      examples: [[Douleur thoracique → P1]]
+                    vitals: { $ref: '#/components/schemas/VitalSigns' }
+                    symptoms:
+                      type: array
+                      items: { $ref: '#/components/schemas/Symptom' }
+                    recordedAt: { type: string, format: date-time, description: Ouverture du triage. }
+                    nurseName: { type: string, description: Infirmière qui a ouvert le triage. }
+                    validatedAt: { type: [string, 'null'], format: date-time }
+                    takenInChargeAt: { type: [string, 'null'], format: date-time }
+                    doctorName: { type: [string, 'null'], description: Médecin qui a pris le patient en charge. }
+            pastTriages:
+              type: object
+              required: [data, total]
+              properties:
+                data:
+                  type: array
+                  maxItems: 5
+                  description: Triages pris en charge avant celui en cours, du plus récent au plus ancien.
+                  items:
+                    type: object
+                    required: [triageId, recordedAt, priority, priorityLabel, nurseName]
+                    properties:
+                      triageId: { type: string, format: uuid }
+                      recordedAt: { type: string, format: date-time }
+                      priority: { type: integer, minimum: 1, maximum: 5 }
+                      priorityLabel: { type: string, examples: [Urgent] }
+                      nurseName: { type: string, examples: [Julie Infirmière] }
+                total: { type: integer, minimum: 0, description: Nombre total de triages passés. }
 
     TriageHistory:
       type: object

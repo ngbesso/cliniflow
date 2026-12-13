@@ -14,6 +14,13 @@ final readonly class EloquentPatientRepository implements PatientRepository
 {
     public function __construct(private NamFingerprint $fingerprint) {}
 
+    public function findById(PatientId $id): ?Patient
+    {
+        $model = PatientModel::query()->find($id->value());
+
+        return $model === null ? null : $this->toDomain($model);
+    }
+
     public function findByNam(Nam $nam): ?Patient
     {
         $model = PatientModel::query()

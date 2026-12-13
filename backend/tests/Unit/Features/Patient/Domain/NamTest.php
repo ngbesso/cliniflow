@@ -32,3 +32,7 @@ it('compares by value', function () {
     expect(Nam::fromString('TREJ85120112')->equals(Nam::fromString('trej 8512 0112')))->toBeTrue()
         ->and(Nam::fromString('TREJ85120112')->equals(Nam::fromString('TREJ85120113')))->toBeFalse();
 });
+
+it('masks all but the last four digits', function () {
+    expect(Nam::fromString('TREJ85120112')->masked())->toBe('•••• •••• 0112');
+});

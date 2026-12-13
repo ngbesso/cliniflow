@@ -27,6 +27,15 @@ final readonly class Nam
         return $this->value;
     }
 
+    /**
+     * Forme affichée tant que le NAM n'est pas révélé : seuls les 4 derniers
+     * chiffres restent lisibles. « TREJ85120112 » → « •••• •••• 0112 ».
+     */
+    public function masked(): string
+    {
+        return '•••• •••• '.substr($this->value, -4);
+    }
+
     public function equals(self $other): bool
     {
         return $this->value === $other->value;

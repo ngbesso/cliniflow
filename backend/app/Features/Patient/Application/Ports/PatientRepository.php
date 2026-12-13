@@ -5,9 +5,12 @@ namespace App\Features\Patient\Application\Ports;
 use App\Features\Patient\Application\Exceptions\PatientAlreadyRegistered;
 use App\Features\Patient\Domain\Nam;
 use App\Features\Patient\Domain\Patient;
+use App\Features\Patient\Domain\PatientId;
 
 interface PatientRepository
 {
+    public function findById(PatientId $id): ?Patient;
+
     public function findByNam(Nam $nam): ?Patient;
 
     /**

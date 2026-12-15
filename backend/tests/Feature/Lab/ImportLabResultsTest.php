@@ -90,10 +90,47 @@ it('sets aside the results of an unknown NAM and imports the others', function (
 
     $this->artisan('lab:import')
         ->expectsOutput('3 résultat(s) lu(s) : 1 ajouté(s), 0 corrigé(s), 0 déjà à jour.')
-        ->expectsOutput('2 résultat(s) sans dossier correspondant, non importé(s) : lab-0010, lab-0011.')
+        ->expectsOutput('2 résultat(s) sans dossier correspondant, mis de côté à rapprocher : lab-0010, lab-0011.')
         ->assertSuccessful();
 
-    expect(DB::table('lab_results')->pluck('external_id')->all())->toBe(['lab-0001']);
+    expect(DB::table('lab_results')->pluck('external_id')->all())->toBe(['lab-0001'])
+        ->and(DB::table('pending_lab_results')->orderBy('external_id')->pluck('external_id')->all())->toBe(['lab-0010', 'lab-0011']);
+});
+
+it('keeps the NAM of a set-aside result encrypted', function () {
+    $this->emr->add(emrResult('lab-0010', 'XXXX00000000'), new DateTimeImmutable('2026-12-13 14:35'));
+
+    $this->artisan('lab:import')->assertSuccessful();
+
+    $stored = DB::table('pending_lab_results')->value('nam_encrypted');
+    expect($stored)->not->toContain('XXXX00000000')
+        ->and(decrypt($stored, false))->toBe('XXXX00000000');
+});
+
+it('sets a result aside only once, however often it is imported', function () {
+    $this->emr->add(emrResult('lab-0010', 'XXXX00000000'), new DateTimeImmutable('2026-12-13 14:35'));
+
+    $this->artisan('lab:import')->assertSuccessful();
+    Date::setTestNow('2026-12-15 13:00:00');
+    $this->artisan('lab:import')->assertSuccessful();
+
+    $row = DB::table('pending_lab_results')->sole();
+    expect((string) $row->created_at)->toStartWith('2026-12-15 12:00:00');
+});
+
+it('attaches a set-aside result once its patient is registered', function () {
+    $this->emr->add(emrResult('lab-0008', 'GAGL72031408'), new DateTimeImmutable('2026-12-13 14:35'));
+    $this->artisan('lab:import')->assertSuccessful();
+
+    $louise = labPatient('Gagnon', 'GAGL72031408');
+
+    $this->artisan('lab:import', ['--since' => '2026-12-14T00:00:00Z'])
+        ->expectsOutput('0 résultat(s) lu(s) : 0 ajouté(s), 0 corrigé(s), 0 déjà à jour.')
+        ->expectsOutput('1 résultat(s) mis de côté rattaché(s) à leur dossier.')
+        ->assertSuccessful();
+
+    expect(DB::table('lab_results')->pluck('patient_id', 'external_id')->all())->toBe(['lab-0008' => $louise])
+        ->and(DB::table('pending_lab_results')->count())->toBe(0);
 });
 
 it('never attaches a result to another patient', function () {

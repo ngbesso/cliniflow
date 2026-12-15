@@ -76,6 +76,14 @@ docker compose exec app php artisan emr:read
 docker compose exec app php artisan emr:read --since=2026-12-13T16:00:00Z
 ```
 
+Pour importer les résultats dans les dossiers (rattachés par NAM, sans jamais de doublon : la commande peut être relancée sans danger) :
+
+```bash
+docker compose exec app php artisan lab:import
+```
+
+Un résultat dont le NAM ne correspond à aucun dossier n'est pas importé ; son identifiant est affiché.
+
 ## Contribuer
 
 Le flux de travail (branches, commits, pull requests) est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).

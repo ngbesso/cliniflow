@@ -363,7 +363,8 @@ paths:
       description: |
         Identité, triage de la visite en cours (le plus récent, quel que soit son statut)
         et les 5 triages pris en charge qui le précèdent, avec leur nombre total : les
-        autres sont dans l'historique des triages. Le NAM n'est envoyé que masqué. Chaque
+        autres sont dans l'historique des triages. Puis les 20 résultats de laboratoire
+        les plus récents, avec leur nombre total. Le NAM n'est envoyé que masqué. Chaque
         consultation est journalisée (`patient.record_viewed`). Réponse jamais mise en
         cache. Réservé aux médecins.
       security:
@@ -1163,7 +1164,7 @@ components:
       properties:
         data:
           type: object
-          required: [id, lastName, firstName, birthDate, age, maskedNam, currentTriage, pastTriages]
+          required: [id, lastName, firstName, birthDate, age, maskedNam, currentTriage, pastTriages, labResults]
           properties:
             id: { type: string, format: uuid }
             lastName: { type: string, examples: [Tremblay] }
@@ -1216,6 +1217,27 @@ components:
                       priorityLabel: { type: string, examples: [Urgent] }
                       nurseName: { type: string, examples: [Julie Infirmière] }
                 total: { type: integer, minimum: 0, description: Nombre total de triages passés. }
+            labResults:
+              type: object
+              required: [data, total]
+              properties:
+                data:
+                  type: array
+                  maxItems: 20
+                  description: Résultats importés du DME, les plus récents d'abord (date de prélèvement).
+                  items:
+                    type: object
+                    required: [id, observedAt, code, label, value, unit, referenceLow, referenceHigh]
+                    properties:
+                      id: { type: string, format: uuid }
+                      observedAt: { type: string, format: date-time, description: Prélèvement. }
+                      code: { type: string, description: Code LOINC., examples: ['2823-3'] }
+                      label: { type: string, examples: [Potassium] }
+                      value: { type: number, examples: [5.8] }
+                      unit: { type: string, examples: [mmol/L] }
+                      referenceLow: { type: [number, 'null'], description: "Borne basse de l'intervalle normal, si connue." }
+                      referenceHigh: { type: [number, 'null'], description: "Borne haute de l'intervalle normal, si connue." }
+                total: { type: integer, minimum: 0, description: Nombre total de résultats du patient. }
 
     TriageHistory:
       type: object

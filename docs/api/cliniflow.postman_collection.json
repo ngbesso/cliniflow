@@ -1629,6 +1629,7 @@
                   "    pm.expect(record.currentTriage.id).to.eql(pm.environment.get('triageId'));",
                   "    pm.expect(record.currentTriage.status).to.eql('taken_in_charge');",
                   "    pm.expect(record.pastTriages.total).to.eql(0);",
+                  "    pm.expect(record.labResults).to.have.keys('data', 'total');",
                   "});",
                   "pm.test('Le NAM n\\'est envoyé que masqué', () => {",
                   "    const nam = pm.environment.get('nam');",

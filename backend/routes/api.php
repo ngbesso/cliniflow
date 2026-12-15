@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Ability;
+use App\Features\Patient\Infrastructure\Http\PatientRecordController;
 use App\Features\Patient\Infrastructure\Http\RegisterPatientController;
+use App\Features\Patient\Infrastructure\Http\RevealNamController;
 use App\Features\Patient\Infrastructure\Http\SearchPatientsController;
 use App\Features\Triage\Infrastructure\Http\DoctorPatientsController;
 use App\Features\Triage\Infrastructure\Http\RecordTriageController;
@@ -38,6 +40,15 @@ Route::get('/patients', SearchPatientsController::class)
 Route::post('/patients', RegisterPatientController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::RegisterPatient);
+
+Route::get('/patients/{patient}', PatientRecordController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::ViewPatientRecord);
+
+// POST : chaque révélation est une action journalisée, jamais une simple lecture.
+Route::post('/patients/{patient}/nam/reveal', RevealNamController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::ViewPatientRecord);
 
 Route::get('/patients/{patient}/triages', TriageHistoryController::class)
     ->middleware('auth:sanctum')

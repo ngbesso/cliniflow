@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import type { Ability } from '../../auth/api/authApi'
+import { currentUserQueryKey } from '../../auth/hooks/useCurrentUser'
 import { server } from '../../../test/server'
 import { SearchPatientsPage } from './SearchPatientsPage'
 
@@ -14,12 +16,20 @@ const julie = {
   birthDate: '1985-12-01',
 }
 
-function renderPage() {
-  renderWithProviders(
+function renderPage(abilities: Ability[] = ['search-patients', 'view-patient-record']) {
+  const { queryClient } = renderWithProviders(
     <MemoryRouter>
       <SearchPatientsPage />
     </MemoryRouter>,
   )
+  queryClient.setQueryData(currentUserQueryKey, {
+    id: 1,
+    name: 'Test',
+    email: 'test@cliniflow.test',
+    role: 'doctor',
+    roleLabel: 'Médecin',
+    abilities,
+  })
 }
 
 async function search(term: string) {
@@ -64,6 +74,22 @@ describe('SearchPatientsPage', () => {
     )
     expect(query).toBe('trem')
     expect(screen.queryByText('Trouvé par NAM')).not.toBeInTheDocument()
+  })
+
+  it('opens the record only for users who may see it', async () => {
+    server.use(
+      http.get('*/api/patients', () =>
+        HttpResponse.json({ data: [julie], meta: { exactMatch: false } }),
+      ),
+    )
+    renderPage(['search-patients', 'perform-triage'])
+
+    await search('trem')
+
+    expect(await screen.findByText('Tremblay, Julie')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Tremblay, Julie/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('flags a patient found by complete NAM', async () => {

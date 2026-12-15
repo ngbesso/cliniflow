@@ -1162,6 +1162,35 @@
           ]
         },
         {
+          "name": "Dossier interdit à l'infirmière",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Se déconnecter",
           "request": {
             "method": "POST",
@@ -1562,6 +1591,112 @@
                   "pm.test('Erreur sur le champ page', () => {",
                   "    pm.expect(pm.response.json().errors.page[0]).to.eql('Le numéro de page est invalide.');",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulter le dossier du patient",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dossier renvoyé (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Jamais mis en cache', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "",
+                  "const record = pm.response.json().data;",
+                  "pm.test('Identité et triage en cours', () => {",
+                  "    pm.expect(record.id).to.eql(pm.environment.get('patientId'));",
+                  "    pm.expect(record.lastName).to.eql('Tremblay');",
+                  "    pm.expect(record.currentTriage.id).to.eql(pm.environment.get('triageId'));",
+                  "    pm.expect(record.currentTriage.status).to.eql('taken_in_charge');",
+                  "    pm.expect(record.pastTriages.total).to.eql(0);",
+                  "});",
+                  "pm.test('Le NAM n\\'est envoyé que masqué', () => {",
+                  "    const nam = pm.environment.get('nam');",
+                  "    pm.expect(record.maskedNam).to.eql('•••• •••• ' + nam.slice(-4));",
+                  "    pm.expect(pm.response.text()).to.not.include(nam);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Révéler le NAM",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}/nam/reveal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}",
+                "nam",
+                "reveal"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('NAM révélé (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('C\\'est le NAM enregistré', () => pm.expect(pm.response.json().data.nam).to.eql(pm.environment.get('nam')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dossier d'un patient inconnu → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Introuvable (404)', () => pm.response.to.have.status(404));",
+                  "pm.test('Aucun détail technique', () => pm.expect(pm.response.json()).to.eql({ message: 'Patient introuvable.' }));"
                 ]
               }
             }

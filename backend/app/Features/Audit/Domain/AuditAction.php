@@ -13,6 +13,12 @@ enum AuditAction: string
     /** Identité affichée par une recherche ou signalée comme doublon. */
     case PatientIdentityViewed = 'patient.identity_viewed';
 
+    /** Dossier complet affiché (PAT-3), NAM masqué. */
+    case PatientRecordViewed = 'patient.record_viewed';
+
+    /** NAM affiché en clair à la demande. */
+    case PatientNamRevealed = 'patient.nam_revealed';
+
     case PatientTakenInCharge = 'patient.taken_in_charge';
 
     case TriageRecorded = 'triage.recorded';

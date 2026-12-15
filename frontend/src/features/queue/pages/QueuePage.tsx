@@ -15,6 +15,7 @@ import { Card } from '../../../shared/ui/Card'
 import { cn } from '../../../shared/ui/cn'
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser'
 import { PriorityBadge } from '../../triage/components/PriorityBadge'
+import { PatientRecordLink } from '../../patients/components/PatientRecordLink'
 import { TriageHistoryLink } from '../../triage/components/TriageHistoryLink'
 import { AlreadyTakenInChargeError, type WaitingPatient } from '../api/queueApi'
 import { useTakeCharge } from '../hooks/useTakeCharge'
@@ -82,6 +83,7 @@ function QueueRow({
           {overdue && ' · délai cible dépassé'}
         </p>
       </div>
+      <PatientRecordLink patient={entry.patient} from="/file-attente" />
       <TriageHistoryLink
         patient={entry.patient}
         beforeTriageId={entry.triageId}

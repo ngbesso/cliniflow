@@ -6,12 +6,18 @@ use App\Features\Patient\Application\Exceptions\PatientAlreadyRegistered;
 use App\Features\Patient\Application\Ports\PatientRepository;
 use App\Features\Patient\Domain\Nam;
 use App\Features\Patient\Domain\Patient;
+use App\Features\Patient\Domain\PatientId;
 use Illuminate\Support\Str;
 
 final class InMemoryPatientRepository implements PatientRepository
 {
     /** @var array<string, Patient> */
     private array $patients = [];
+
+    public function findById(PatientId $id): ?Patient
+    {
+        return $this->patients[$id->value()] ?? null;
+    }
 
     public function findByNam(Nam $nam): ?Patient
     {

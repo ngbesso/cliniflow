@@ -107,6 +107,46 @@ it('shows the identity, the current triage and the past triages', function () {
                     ]],
                     'total' => 1,
                 ],
+                'labResults' => ['data' => [], 'total' => 0],
+            ],
+        ]);
+});
+
+it('shows the lab results attached to the record, most recent first', function () {
+    $other = recordApiPatient('Roy', 'ROYM90010101');
+    $insert = fn (string $id, string $patientId, string $label, string $observedAt, ?float $low, ?float $high) => DB::table('lab_results')->insert([
+        'id' => $id, 'external_id' => "ext-{$id}", 'patient_id' => $patientId, 'code' => '2823-3', 'label' => $label,
+        'value' => 5.8, 'unit' => 'mmol/L', 'reference_low' => $low, 'reference_high' => $high,
+        'observed_at' => $observedAt, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $insert('00000000-0000-4000-8000-00000000000a', $this->patientId, 'Potassium', '2026-12-12 10:00:00', 3.5, 5.0);
+    $insert('00000000-0000-4000-8000-00000000000b', $this->patientId, 'Troponine I', '2026-12-13 14:20:00', null, null);
+    $insert('00000000-0000-4000-8000-00000000000c', $other, 'Sodium', '2026-12-13 15:00:00', 135, 145);
+
+    $this->actingAs($this->doctor)
+        ->getJson("/api/patients/{$this->patientId}")
+        ->assertOk()
+        ->assertJsonPath('data.labResults.total', 2)
+        ->assertJsonPath('data.labResults.data', [
+            [
+                'id' => '00000000-0000-4000-8000-00000000000b',
+                'observedAt' => '2026-12-13T14:20:00+00:00',
+                'code' => '2823-3',
+                'label' => 'Troponine I',
+                'value' => 5.8,
+                'unit' => 'mmol/L',
+                'referenceLow' => null,
+                'referenceHigh' => null,
+            ],
+            [
+                'id' => '00000000-0000-4000-8000-00000000000a',
+                'observedAt' => '2026-12-12T10:00:00+00:00',
+                'code' => '2823-3',
+                'label' => 'Potassium',
+                'value' => 5.8,
+                'unit' => 'mmol/L',
+                'referenceLow' => 3.5,
+                'referenceHigh' => 5,
             ],
         ]);
 });

@@ -49,6 +49,7 @@ function record(overrides: Partial<PatientRecord> = {}): PatientRecord {
       doctorName: 'Marc Médecin',
     },
     pastTriages: { data: [pastTriage(1)], total: 1 },
+    labResults: { data: [], total: 0 },
     ...overrides,
   }
 }
@@ -186,8 +187,60 @@ describe('PatientRecordPage', () => {
 
     expect(await screen.findByText("Ce patient n'a jamais été trié.")).toBeInTheDocument()
     expect(screen.getByText('Aucun triage antérieur.')).toBeInTheDocument()
+    expect(screen.getByText('Aucun résultat de laboratoire.')).toBeInTheDocument()
+  })
+
+  it('lists the lab results with their reference range', async () => {
+    serveRecord(
+      record({
+        labResults: {
+          data: [
+            {
+              id: 'r1',
+              observedAt: '2026-12-13T14:20:00Z',
+              code: '2823-3',
+              label: 'Potassium',
+              value: 5.8,
+              unit: 'mmol/L',
+              referenceLow: 3.5,
+              referenceHigh: 5,
+            },
+            {
+              id: 'r2',
+              observedAt: '2026-12-13T14:20:00Z',
+              code: '1988-5',
+              label: 'Protéine C réactive',
+              value: 4,
+              unit: 'mg/L',
+              referenceLow: null,
+              referenceHigh: 10,
+            },
+            {
+              id: 'r3',
+              observedAt: '2026-12-13T14:20:00Z',
+              code: '10839-9',
+              label: 'Troponine I',
+              value: 0.03,
+              unit: 'ug/L',
+              referenceLow: null,
+              referenceHigh: null,
+            },
+          ],
+          total: 25,
+        },
+      }),
+    )
+    renderPage()
+
+    const table = await screen.findByRole('table', { name: 'Résultats de laboratoire' })
+    const potassium = within(table).getByRole('row', { name: /Potassium/ })
+    expect(within(potassium).getByText('5,8 mmol/L')).toBeInTheDocument()
+    expect(within(potassium).getByText('3,5 – 5')).toBeInTheDocument()
+    expect(within(table).getByText('≤ 10')).toBeInTheDocument()
+    expect(within(table).getByText('0,03 ug/L')).toBeInTheDocument()
+    expect(within(table).getByText('—')).toBeInTheDocument()
     expect(
-      screen.getByRole('region', { name: 'Résultats de laboratoire' }),
+      screen.getByText('Les 3 résultats les plus récents sur 25.'),
     ).toBeInTheDocument()
   })
 

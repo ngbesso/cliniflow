@@ -13,7 +13,7 @@ import { Alert } from '../../../shared/ui/Alert'
 import { Card } from '../../../shared/ui/Card'
 import { consciousnessOptions, symptomOptions } from '../../triage/api/triageApi'
 import { PriorityBadge } from '../../triage/components/PriorityBadge'
-import type { CurrentTriage, PatientRecord } from '../api/patientRecordApi'
+import type { CurrentTriage, LabResult, PatientRecord } from '../api/patientRecordApi'
 import { NamField } from '../components/NamField'
 import { usePatientRecord } from '../hooks/usePatientRecord'
 
@@ -233,12 +233,78 @@ function PastTriagesSection({ record }: { record: PatientRecord }) {
   )
 }
 
-function LabResultsSection() {
+const numberFormat = new Intl.NumberFormat('fr-CA', { maximumFractionDigits: 4 })
+
+function formatRange({ referenceLow: low, referenceHigh: high }: LabResult): string {
+  if (low === null && high === null) {
+    return '—'
+  }
+  if (low === null) {
+    return `≤ ${numberFormat.format(high as number)}`
+  }
+  if (high === null) {
+    return `≥ ${numberFormat.format(low)}`
+  }
+  return `${numberFormat.format(low)} – ${numberFormat.format(high)}`
+}
+
+function LabResultsSection({ record }: { record: PatientRecord }) {
+  const { data: results, total } = record.labResults
+
   return (
     <Section title="Résultats de laboratoire" icon={<FlaskConical />}>
-      <p className="text-sm text-slate-500">
-        Les résultats de laboratoire ne sont pas encore importés dans CliniFlow.
-      </p>
+      {total === 0 ? (
+        <p className="text-sm text-slate-500">Aucun résultat de laboratoire.</p>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">Résultats de laboratoire</caption>
+              <thead className="text-xs uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Analyse
+                  </th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">
+                    Valeur
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Intervalle de référence
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Prélevé le
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {results.map((result) => (
+                  <tr key={result.id}>
+                    <th scope="row" className="py-2.5 pr-4 font-medium text-slate-900">
+                      {result.label}
+                    </th>
+                    <td className="py-2.5 pr-4 text-right tabular-nums text-slate-900">
+                      {numberFormat.format(result.value)} {result.unit}
+                    </td>
+                    <td className="py-2.5 pr-4 tabular-nums text-slate-500">
+                      {formatRange(result)}
+                    </td>
+                    <td className="py-2.5 text-slate-500">
+                      <time dateTime={result.observedAt}>
+                        {formatDateTime(result.observedAt)}
+                      </time>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {total > results.length && (
+            <p className="mt-3 text-sm text-slate-500">
+              Les {results.length} résultats les plus récents sur {total}.
+            </p>
+          )}
+        </>
+      )}
     </Section>
   )
 }
@@ -302,7 +368,7 @@ export function PatientRecordPage() {
           <Identity record={data} />
           <CurrentTriageSection triage={data.currentTriage} />
           <PastTriagesSection record={data} />
-          <LabResultsSection />
+          <LabResultsSection record={data} />
         </>
       )}
     </div>

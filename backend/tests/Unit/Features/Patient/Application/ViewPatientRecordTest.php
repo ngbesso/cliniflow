@@ -4,6 +4,7 @@ use App\Features\Audit\Domain\AuditAction;
 use App\Features\Patient\Application\Exceptions\PatientNotFound;
 use App\Features\Patient\Application\RevealNam\RevealNam;
 use App\Features\Patient\Application\ViewPatientRecord\CurrentTriage;
+use App\Features\Patient\Application\ViewPatientRecord\LabResult;
 use App\Features\Patient\Application\ViewPatientRecord\PastTriage;
 use App\Features\Patient\Application\ViewPatientRecord\ViewPatientRecord;
 use App\Features\Patient\Domain\Nam;
@@ -12,6 +13,7 @@ use App\Features\Patient\Domain\PatientId;
 use App\Features\Shared\Application\ClinicCalendar;
 use Tests\Doubles\Audit\InMemoryAuditLog;
 use Tests\Doubles\FixedClock;
+use Tests\Doubles\Patient\InMemoryPatientLabResults;
 use Tests\Doubles\Patient\InMemoryPatientRepository;
 use Tests\Doubles\Patient\InMemoryPatientTriages;
 
@@ -63,14 +65,18 @@ function recordPastTriages(int $count): array
     ), $count === 0 ? [] : range(1, $count));
 }
 
-function viewRecord(InMemoryPatientTriages $triages, InMemoryAuditLog $audit = new InMemoryAuditLog): ViewPatientRecord
-{
+function viewRecord(
+    InMemoryPatientTriages $triages,
+    InMemoryAuditLog $audit = new InMemoryAuditLog,
+    InMemoryPatientLabResults $labResults = new InMemoryPatientLabResults,
+): ViewPatientRecord {
     // 13 décembre, 22 h à Montréal : déjà le 14 décembre en UTC.
     $clock = new FixedClock(new DateTimeImmutable('2026-12-14 03:00:00 UTC'));
 
     return new ViewPatientRecord(
         recordPatients(),
         $triages,
+        $labResults,
         $audit,
         new ClinicCalendar($clock, new DateTimeZone('America/Toronto')),
     );
@@ -105,6 +111,18 @@ it('has neither current nor past triage for a patient never triaged', function (
     expect($record->currentTriage)->toBeNull()
         ->and($record->pastTriages->triages)->toBe([])
         ->and($record->pastTriages->total)->toBe(0);
+});
+
+it('shows the most recent lab results and counts all of them', function () {
+    $results = array_map(fn (int $i) => new LabResult(
+        "r{$i}", new DateTimeImmutable("2026-12-13 -{$i} hours"), '2823-3', 'Potassium', 4.2, 'mmol/L', 3.5, 5.0,
+    ), range(1, 25));
+
+    $record = viewRecord(new InMemoryPatientTriages, labResults: new InMemoryPatientLabResults($results))(RECORD_PATIENT_ID);
+
+    expect($record->labResults->results)->toHaveCount(ViewPatientRecord::RECENT_LAB_RESULTS)
+        ->and($record->labResults->results[0]->id)->toBe('r1')
+        ->and($record->labResults->total)->toBe(25);
 });
 
 it('records the access in the audit log', function () {

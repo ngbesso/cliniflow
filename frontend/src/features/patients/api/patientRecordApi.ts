@@ -45,11 +45,27 @@ const patientRecordSchema = z.object({
       ),
       total: z.number(),
     }),
+    labResults: z.object({
+      data: z.array(
+        z.object({
+          id: z.string(),
+          observedAt: z.string(),
+          code: z.string(),
+          label: z.string(),
+          value: z.number(),
+          unit: z.string(),
+          referenceLow: z.number().nullable(),
+          referenceHigh: z.number().nullable(),
+        }),
+      ),
+      total: z.number(),
+    }),
   }),
 })
 
 export type PatientRecord = z.infer<typeof patientRecordSchema>['data']
 export type CurrentTriage = z.infer<typeof currentTriageSchema>
+export type LabResult = PatientRecord['labResults']['data'][number]
 
 function recordUrl(patientId: string): string {
   return `/api/patients/${encodeURIComponent(patientId)}`

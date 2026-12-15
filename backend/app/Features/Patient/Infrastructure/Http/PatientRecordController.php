@@ -4,6 +4,7 @@ namespace App\Features\Patient\Infrastructure\Http;
 
 use App\Features\Patient\Application\Exceptions\PatientNotFound;
 use App\Features\Patient\Application\ViewPatientRecord\CurrentTriage;
+use App\Features\Patient\Application\ViewPatientRecord\LabResult;
 use App\Features\Patient\Application\ViewPatientRecord\PastTriage;
 use App\Features\Patient\Application\ViewPatientRecord\ViewPatientRecord;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,19 @@ final readonly class PatientRecordController
                         'nurseName' => $triage->nurseName,
                     ], $record->pastTriages->triages),
                     'total' => $record->pastTriages->total,
+                ],
+                'labResults' => [
+                    'data' => array_map(fn (LabResult $result) => [
+                        'id' => $result->id,
+                        'observedAt' => $result->observedAt->format(DATE_ATOM),
+                        'code' => $result->code,
+                        'label' => $result->label,
+                        'value' => $result->value,
+                        'unit' => $result->unit,
+                        'referenceLow' => $result->referenceLow,
+                        'referenceHigh' => $result->referenceHigh,
+                    ], $record->labResults->results),
+                    'total' => $record->labResults->total,
                 ],
             ],
         ]);

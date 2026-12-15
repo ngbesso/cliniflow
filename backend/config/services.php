@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // DME (dossier médical électronique) qui fournit les résultats de
+    // laboratoire, au format FHIR. En local : le faux DME de compose.yaml.
+    'emr' => [
+        'base_url' => env('EMR_BASE_URL', 'http://emr:8090/fhir'),
+        'timeout' => (int) env('EMR_TIMEOUT', 5),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -61,6 +61,22 @@ services:
   redis:
     image: redis:7.4-alpine
 
+  # Faux DME de style FHIR : sert des résultats de laboratoire fictifs
+  # (LAB-1). Sans dépendance : Node exécute directement le script.
+  # API : http://localhost:8090/fhir/Observation
+  emr:
+    image: node:24-alpine
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /emr
+    command: node server.mjs
+    environment:
+      PORT: 8090
+      PAGE_SIZE: 4   # petites pages : l'import doit suivre les liens « next »
+    ports:
+      - "${EMR_PORT:-8090}:8090"
+    volumes:
+      - ./docker/emr:/emr:ro
+
   # Faux serveur de courriel : capte les courriels envoyés par
   # l'application (ex. lien de mot de passe, AUTH-3).
   # Interface : http://localhost:8025

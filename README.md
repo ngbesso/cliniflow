@@ -57,6 +57,25 @@ make api-test   # lancer la collection avec Newman
 
 À chaque changement d'API, mettre à jour la spécification et la collection dans la même PR.
 
+## DME simulé
+
+Les résultats de laboratoire viennent d'un DME (dossier médical électronique) externe. En local, le service `emr` de Docker Compose en joue le rôle : un petit serveur Node, sans dépendance, qui répond comme une API FHIR R4 avec des résultats fictifs ([`docker/emr/`](docker/emr/)).
+
+| Requête | Effet |
+|---|---|
+| `GET http://localhost:8090/fhir/Observation` | Tous les résultats, en `Bundle` FHIR, par pages de 4 (lien `next`) |
+| `?_lastUpdated=gt2026-12-13T16:00:00Z` | Seulement ceux modifiés après cette date |
+| `?_count=10` | Taille de page (100 au plus) |
+
+Les résultats sont dans [`docker/emr/observations.json`](docker/emr/observations.json). Ils contiennent un NAM inconnu (`lab-0010`) et un résultat préliminaire (`lab-0011`) pour tester ces cas.
+
+Pour vérifier ce que l'application lit, sans rien enregistrer :
+
+```bash
+docker compose exec app php artisan emr:read
+docker compose exec app php artisan emr:read --since=2026-12-13T16:00:00Z
+```
+
 ## Contribuer
 
 Le flux de travail (branches, commits, pull requests) est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).

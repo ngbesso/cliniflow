@@ -82,7 +82,7 @@ Pour importer les résultats dans les dossiers (rattachés par NAM, sans jamais 
 docker compose exec app php artisan lab:import
 ```
 
-Un résultat dont le NAM ne correspond à aucun dossier n'est pas importé ; son identifiant est affiché.
+Un résultat dont le NAM ne correspond à aucun dossier est mis de côté, sans bloquer les autres : les médecins le voient dans « Résultats de laboratoire », liste « à rapprocher ». Il rejoint son dossier au premier import qui suit l'inscription du patient.
 
 ## Contribuer
 

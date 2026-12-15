@@ -91,6 +91,8 @@ tags:
       de `docs/triage/grille-priorites.md` (sans valeur clinique).
   - name: File d'attente
     description: Patients en attente d'un médecin, et patients pris en charge.
+  - name: Laboratoire
+    description: Résultats d'analyses importés du DME.
   - name: Comptes
     description: Comptes du personnel (administrateur seulement).
 
@@ -756,6 +758,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /api/lab-results/pending:
+    get:
+      tags: [Laboratoire]
+      operationId: listPendingLabResults
+      summary: Voir les résultats à rapprocher
+      description: |
+        Résultats reçus du DME dont le NAM ne correspond à aucun dossier, les 100 plus
+        récents d'abord (date de prélèvement), avec leur nombre total. Un résultat quitte
+        la liste au premier import qui lui trouve un dossier. Réservé aux médecins.
+        Le NAM n'est jamais renvoyé en entier.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Résultats à rapprocher, liste éventuellement vide.
+          headers:
+            Cache-Control:
+              description: Données de santé, jamais mises en cache.
+              schema: { type: string, examples: ['no-store, private'] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: '#/components/schemas/PendingLabResult' }
+                  meta:
+                    type: object
+                    required: [total]
+                    properties:
+                      total: { type: integer, minimum: 0, description: Nombre total de résultats à rapprocher. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /api/accounts:
     get:
       tags: [Comptes]
@@ -896,6 +935,21 @@ components:
           example: { message: Too Many Attempts. }
 
   schemas:
+    PendingLabResult:
+      type: object
+      required: [id, externalId, maskedNam, code, label, value, unit, referenceLow, referenceHigh, observedAt, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        externalId: { type: string, description: Identifiant du résultat dans le DME., examples: [lab-0010] }
+        maskedNam: { type: string, description: Seuls les 4 derniers caractères du NAM., examples: ['•••• •••• 0000'] }
+        code: { type: string, description: Code LOINC., examples: ['2823-3'] }
+        label: { type: string, examples: [Potassium] }
+        value: { type: number, examples: [5.8] }
+        unit: { type: string, examples: [mmol/L] }
+        referenceLow: { type: [number, 'null'], description: "Borne basse de l'intervalle normal, si connue." }
+        referenceHigh: { type: [number, 'null'], description: "Borne haute de l'intervalle normal, si connue." }
+        observedAt: { type: string, format: date-time, description: Prélèvement. }
+        receivedAt: { type: string, format: date-time, description: Première réception par CliniFlow. }
     Error:
       type: object
       required: [message]

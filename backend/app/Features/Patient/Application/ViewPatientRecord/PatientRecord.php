@@ -16,5 +16,6 @@ final readonly class PatientRecord
         public string $maskedNam,
         public ?CurrentTriage $currentTriage,
         public PastTriages $pastTriages,
+        public LabResults $labResults,
     ) {}
 }

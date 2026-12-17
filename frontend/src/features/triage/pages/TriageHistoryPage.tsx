@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../shared/formatDateTime'
 import { ArrowLeft, ChevronLeft, ChevronRight, History, LoaderCircle } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { Alert } from '../../../shared/ui/Alert'
@@ -22,13 +23,6 @@ function pageNumber(value: string | null): number {
   const page = Number(value)
 
   return Number.isInteger(page) && page >= 1 ? page : 1
-}
-
-function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('fr-CA', {
-    dateStyle: 'long',
-    timeStyle: 'short',
-  }).format(new Date(iso))
 }
 
 export function TriageHistoryPage() {

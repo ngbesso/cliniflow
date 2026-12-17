@@ -13,7 +13,9 @@ import { Alert } from '../../../shared/ui/Alert'
 import { Card } from '../../../shared/ui/Card'
 import { consciousnessOptions, symptomOptions } from '../../triage/api/triageApi'
 import { PriorityBadge } from '../../triage/components/PriorityBadge'
-import type { CurrentTriage, LabResult, PatientRecord } from '../api/patientRecordApi'
+import { formatDateTime } from '../../../shared/formatDateTime'
+import { formatLabNumber, formatReferenceRange } from '../../../shared/formatLabValue'
+import type { CurrentTriage, PatientRecord } from '../api/patientRecordApi'
 import { NamField } from '../components/NamField'
 import { usePatientRecord } from '../hooks/usePatientRecord'
 
@@ -33,13 +35,6 @@ const statusLabels: Record<CurrentTriage['status'], string> = {
   in_progress: 'Triage en cours de saisie',
   validated: "En attente d'un médecin",
   taken_in_charge: 'Pris en charge',
-}
-
-function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('fr-CA', {
-    dateStyle: 'long',
-    timeStyle: 'short',
-  }).format(new Date(iso))
 }
 
 function formatDate(isoDate: string): string {
@@ -233,21 +228,6 @@ function PastTriagesSection({ record }: { record: PatientRecord }) {
   )
 }
 
-const numberFormat = new Intl.NumberFormat('fr-CA', { maximumFractionDigits: 4 })
-
-function formatRange({ referenceLow: low, referenceHigh: high }: LabResult): string {
-  if (low === null && high === null) {
-    return '—'
-  }
-  if (low === null) {
-    return `≤ ${numberFormat.format(high as number)}`
-  }
-  if (high === null) {
-    return `≥ ${numberFormat.format(low)}`
-  }
-  return `${numberFormat.format(low)} – ${numberFormat.format(high)}`
-}
-
 function LabResultsSection({ record }: { record: PatientRecord }) {
   const { data: results, total } = record.labResults
 
@@ -283,10 +263,10 @@ function LabResultsSection({ record }: { record: PatientRecord }) {
                       {result.label}
                     </th>
                     <td className="py-2.5 pr-4 text-right tabular-nums text-slate-900">
-                      {numberFormat.format(result.value)} {result.unit}
+                      {formatLabNumber(result.value)} {result.unit}
                     </td>
                     <td className="py-2.5 pr-4 tabular-nums text-slate-500">
-                      {formatRange(result)}
+                      {formatReferenceRange(result)}
                     </td>
                     <td className="py-2.5 text-slate-500">
                       <time dateTime={result.observedAt}>

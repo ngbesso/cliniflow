@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Ability;
+use App\Features\Lab\Infrastructure\Http\PendingLabResultsController;
 use App\Features\Patient\Infrastructure\Http\PatientRecordController;
 use App\Features\Patient\Infrastructure\Http\RegisterPatientController;
 use App\Features\Patient\Infrastructure\Http\RevealNamController;
@@ -77,6 +78,10 @@ Route::post('/triages/{triage}/take-charge', TakeChargeController::class)
 Route::get('/my-patients', DoctorPatientsController::class)
     ->middleware('auth:sanctum')
     ->can(Ability::TakeChargeOfPatient);
+
+Route::get('/lab-results/pending', PendingLabResultsController::class)
+    ->middleware('auth:sanctum')
+    ->can(Ability::ViewLabResults);
 
 Route::middleware('auth:sanctum')->prefix('accounts')->group(function () {
     Route::get('/', [AccountController::class, 'index'])->can(Ability::ManageAccounts);

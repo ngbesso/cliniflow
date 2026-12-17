@@ -5,12 +5,14 @@ namespace App\Features\Lab\Infrastructure;
 use App\Features\Lab\Application\Ports\EmrGateway;
 use App\Features\Lab\Application\Ports\LabPatients;
 use App\Features\Lab\Application\Ports\LabResultRepository;
+use App\Features\Lab\Application\Ports\PendingLabResults;
 use App\Features\Lab\Infrastructure\Console\ImportLabResultsCommand;
 use App\Features\Lab\Infrastructure\Console\ReadEmrResultsCommand;
 use App\Features\Lab\Infrastructure\Emr\FhirObservationMapper;
 use App\Features\Lab\Infrastructure\Emr\HttpEmrGateway;
 use App\Features\Lab\Infrastructure\Persistence\DatabaseLabPatients;
 use App\Features\Lab\Infrastructure\Persistence\DatabaseLabResultRepository;
+use App\Features\Lab\Infrastructure\Persistence\DatabasePendingLabResults;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +34,7 @@ final class LabServiceProvider extends ServiceProvider
         ));
         $this->app->bind(LabPatients::class, DatabaseLabPatients::class);
         $this->app->bind(LabResultRepository::class, DatabaseLabResultRepository::class);
+        $this->app->bind(PendingLabResults::class, DatabasePendingLabResults::class);
     }
 
     public function boot(): void

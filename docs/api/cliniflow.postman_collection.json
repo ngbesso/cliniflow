@@ -1191,6 +1191,35 @@
           ]
         },
         {
+          "name": "Résultats à rapprocher interdits à l'infirmière",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/lab-results/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "lab-results",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accès refusé (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Se déconnecter",
           "request": {
             "method": "POST",
@@ -1635,6 +1664,42 @@
                   "    const nam = pm.environment.get('nam');",
                   "    pm.expect(record.maskedNam).to.eql('•••• •••• ' + nam.slice(-4));",
                   "    pm.expect(pm.response.text()).to.not.include(nam);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voir les résultats à rapprocher",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/lab-results/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "lab-results",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 et une liste sans NAM complet', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    pm.expect(body.meta.total).to.be.a('number');",
+                  "    body.data.forEach((result) => pm.expect(result.maskedNam).to.match(/^•••• •••• .{4}$/));",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
                   "});"
                 ]
               }

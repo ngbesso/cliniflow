@@ -38,8 +38,12 @@ final class ImportLabResultsCommand extends Command
 
         $this->info("{$report->read()} résultat(s) lu(s) : {$report->created} ajouté(s), {$report->updated} corrigé(s), {$report->unchanged} déjà à jour.");
 
-        if ($report->unmatched !== []) {
-            $this->warn(count($report->unmatched).' résultat(s) sans dossier correspondant, non importé(s) : '.implode(', ', $report->unmatched).'.');
+        if ($report->attached > 0) {
+            $this->info("{$report->attached} résultat(s) mis de côté rattaché(s) à leur dossier.");
+        }
+
+        if ($report->setAside !== []) {
+            $this->warn(count($report->setAside).' résultat(s) sans dossier correspondant, mis de côté à rapprocher : '.implode(', ', $report->setAside).'.');
         }
 
         return self::SUCCESS;
